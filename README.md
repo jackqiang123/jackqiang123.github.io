@@ -46,6 +46,7 @@
 | 2026-11-25 | 🏀 投篮大作战 | [/basketball-shoot/](https://jackqiang123.github.io/basketball-shoot/) | 60 秒限时投篮：拖动瞄准带虚线轨迹、松手投篮，移动篮筐 + 风力干扰；空心 +3、打板 +2、连中 3 球起 +1 奖励，投完自动发球；键盘角度/力度 + 空格投篮，星级结算与最高分纪录，WebAudio 音效可关 |
 | 2026-11-26 | 🌴 丛林跑酷 | [/jungle-run/](https://jackqiang123.github.io/jungle-run/) | 无尽跑酷：小猴子一路狂奔，跳过岩石/木桩/荆棘，滑过低垂藤蔓；香蕉 +10、金香蕉 +50，3 颗心、撞后短暂无敌，速度随距离递增；点屏幕/空格/↑ 跳（可二段跳）、下滑/↓ 键滑铲，500 米里程碑、星级结算与最远纪录，WebAudio 音效可关 |
 | 2026-11-27 | 🎵 节奏拍拍大作战 | [/rhythm-tap/](https://jackqiang123.github.io/rhythm-tap/) | 下落式节奏游戏：小星星/欢乐颂/卡农三首公共领域旋律，音符落到发光线时点对应轨道，Perfect +300、Great +100、Good +50；简单/普通/困难三档、补拍递增，错过扣生命、生命归零结束，星级结算与各曲最高分纪录；键盘 D/F/J/K 或点按轨道，WebAudio 合成伴奏可关 |
+| 2026-11-28 | ⛳ 迷你高尔夫大作战 | [/mini-golf/](https://jackqiang123.github.io/mini-golf/) | 9 洞迷你高尔夫：按住小球往后拉、松手击球，虚线预判落点；木墙反弹、水池罚 1 杆回原位、沙坑强减速，力量太大进洞会弹出来；标准杆 35，星级结算 + 记分卡 + 最佳纪录，键盘/拖拽操作、WebAudio 音效可关 |
 
 ## 更新节奏
 - 每天凌晨 3:00（太平洋时间）自动新增一个小游戏并更新本目录与主页卡片。
@@ -90,3 +91,4 @@
 - `basketball-shoot/index.html` —— 投篮大作战
 - `jungle-run/index.html` —— 丛林跑酷
 - `rhythm-tap/index.html` —— 节奏拍拍大作战
+- `mini-golf/index.html` —— 迷你高尔夫大作战

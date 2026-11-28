@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>迷你高尔夫大作战</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#0b3d2e,#14532d 55%,#1b6b3a);min-height:100vh;color:#fff}
+  .wrap{max-width:460px;margin:0 auto;padding:10px 10px 24px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 10px}
+  .back{color:#d1fae5;text-decoration:none;font-size:15px;font-weight:700;white-space:nowrap}
+  h1{font-size:20px;text-align:center;flex:1;letter-spacing:2px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .hud{display:flex;gap:8px;margin-bottom:10px}
+  .hud .cell{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 4px;text-align:center}
+  .hud .cell b{display:block;font-size:19px;line-height:1.2}
+  .hud .cell span{font-size:11px;color:#bbf7d0}
+  .stage{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45);border:3px solid #166534;background:#15803d}
+  canvas{display:block;width:100%;height:auto;touch-action:none}
+  .power{margin:10px 2px 0}
+  .power .lbl{display:flex;justify-content:space-between;font-size:12.5px;color:#bbf7d0;margin-bottom:5px}
+  .power .bar{height:14px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+  .power .fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#4ade80,#facc15,#f97316,#ef4444);transition:width .05s linear}
+  .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button{flex:1;min-width:88px;border:none;border-radius:12px;padding:13px 8px;font-size:15px;font-weight:800;cursor:pointer;color:#fff;background:#059669;box-shadow:0 4px 0 #047857}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #047857}
+  button.alt{background:#0369a1;box-shadow:0 4px 0 #075985}
+  button.alt:active{box-shadow:0 1px 0 #075985}
+  button.warn{background:#b45309;box-shadow:0 4px 0 #92400e}
+  button.warn:active{box-shadow:0 1px 0 #92400e}
+  .tip{text-align:center;font-size:12.5px;color:#bbf7d0;line-height:1.7;margin-top:12px}
+  .overlay{position:absolute;inset:0;background:rgba(2,44,34,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;z-index:5}
+  .overlay.hidden{display:none}
+  .overlay .big{font-size:54px}
+  .overlay h2{font-size:24px;letter-spacing:2px}
+  .overlay p{font-size:14px;line-height:1.9;color:#d1fae5}
+  .overlay .stars{font-size:30px;letter-spacing:4px}
+  .overlay button{flex:none;min-width:170px;font-size:17px;padding:14px 20px}
+  .scorecard{width:100%;max-width:330px;border-collapse:collapse;font-size:13px;background:rgba(255,255,255,.08);border-radius:10px;overflow:hidden}
+  .scorecard td,.scorecard th{padding:5px 6px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)}
+  .scorecard th{color:#bbf7d0}
+  .toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(0,0,0,.75);border-radius:14px;padding:14px 22px;font-size:19px;font-weight:800;z-index:6;pointer-events:none;white-space:nowrap}
+  .toast.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="../">← 回主页</a>
+    <h1>⛳ 迷你高尔夫</h1>
+    <span style="width:64px"></span>
+  </div>
+  <div class="hud">
+    <div class="cell"><b id="hudHole">第 1 / 9 洞</b><span id="hudHoleName">开球练习</span></div>
+    <div class="cell"><b id="hudStrokes">0 杆</b><span>本洞杆数</span></div>
+    <div class="cell"><b id="hudPar">标准杆 3</b><span id="hudTotal">总杆 0 · 标准杆 34</span></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv" width="420" height="620"></canvas>
+    <div class="toast hidden" id="toast"></div>
+    <div class="overlay" id="ovStart">
+      <div class="big">⛳</div>
+      <h2>迷你高尔夫大作战</h2>
+      <p>9 个洞 · 每洞都有标准杆<br>按住小白球往后拉，松手击球<br>瞄准虚线看落点，躲开水池和沙坑<br>一杆进洞是 Hole in One！<br>总杆 ≤ 标准杆 35 杆拿三星 🏆</p>
+      <button id="btnStart">开始打球</button>
+      <p id="bestLine" style="font-size:13px;color:#fde68a"></p>
+    </div>
+    <div class="overlay hidden" id="ovOver">
+      <div class="big">🏆</div>
+      <h2>打完 9 洞啦！</h2>
+      <div class="stars" id="overStars">⭐⭐⭐</div>
+      <p id="overText"></p>
+      <table class="scorecard" id="scorecard"></table>
+      <button id="btnAgain">再打一局</button>
+    </div>
+    <div class="overlay hidden" id="ovPause">
+      <div class="big">⏸️</div>
+      <h2>暂停中</h2>
+      <p>球停在原地，等你回来继续</p>
+      <button id="btnResume">继续打球</button>
+    </div>
+  </div>
+  <div class="power">
+    <div class="lbl"><span>力度</span><span id="powerTxt">拖动小球瞄准，松手击球</span></div>
+    <div class="bar"><div class="fill" id="powerFill"></div></div>
+  </div>
+  <div class="btns">
+    <button id="btnShoot" class="alt">🏌️ 击球</button>
+    <button id="btnHole">↩️ 重开本洞</button>
+    <button id="btnRestart" class="warn">🔄 重新开始</button>
+    <button id="btnPause">⏸️ 暂停</button>
+    <button id="btnSound">🔊 音效开</button>
+  </div>
+  <p class="tip">操作：按住小球往反方向拖，虚线是预判落点，松手击球 · 键盘 ← → 调方向、↑ ↓ 调力度、空格击球<br>水池罚 1 杆回原位 · 沙坑会让球滚得很慢 · 力量太大进洞会弹出来</p>
+</div>
+<script>
+(function(){
+'use strict';
+var W = 420, H = 620;
+var BOUND = { x: 14, y: 14, w: 392, h: 592 };
+var BALL_R = 8, HOLE_R = 12;
+var MAX_POWER = 15.5; // 最大初速度 px/帧
+var FRICTION = 0.985, SAND_FRICTION = 0.93, STOP_SPEED = 0.18, HOLE_MAX_SPEED = 3.1;
+
+// 9 洞：tee 发球点、hole 洞口、par、walls 墙、water 水池、sand 沙坑
+var HOLES = [
+  { name:'开球练习', par:3, tee:{x:210,y:560}, hole:{x:210,y:100}, walls:[], water:[], sand:[] },
+  { name:'绕墙而行', par:3, tee:{x:80,y:560}, hole:{x:340,y:110}, walls:[{x:200,y:200,w:12,h:260}], water:[], sand:[] },
+  { name:'沙坑考验', par:4, tee:{x:210,y:560}, hole:{x:210,y:90}, walls:[], water:[], sand:[{x:210,y:320,r:56}] },
+  { name:'跨越水池', par:4, tee:{x:210,y:560}, hole:{x:210,y:90}, walls:[], water:[{x:30,y:310,w:265,h:42},{x:345,y:310,w:45,h:42}], sand:[] },
+  { name:'之字通道', par:4, tee:{x:60,y:560}, hole:{x:360,y:90}, walls:[{x:14,y:380,w:286,h:12},{x:120,y:240,w:290,h:12}], water:[], sand:[] },
+  { name:'借力反弹', par:4, tee:{x:210,y:560}, hole:{x:210,y:90}, walls:[{x:60,y:300,w:300,h:12}], water:[], sand:[{x:90,y:150,r:34},{x:330,y:150,r:34}] },
+  { name:'水沙双关', par:5, tee:{x:70,y:570}, hole:{x:350,y:80}, walls:[{x:90,y:150,w:12,h:150}], water:[{x:220,y:240,w:180,h:40}], sand:[{x:150,y:420,r:50}] },
+  { name:'蛇形迷宫', par:5, tee:{x:210,y:580}, hole:{x:210,y:70}, walls:[{x:14,y:430,w:346,h:12},{x:60,y:310,w:346,h:12},{x:14,y:190,w:346,h:12}], water:[], sand:[] },
+  { name:'决胜长洞', par:3, tee:{x:210,y:560}, hole:{x:210,y:110}, walls:[{x:60,y:200,w:12,h:300},{x:348,y:200,w:12,h:300}], water:[], sand:[{x:140,y:140,r:30},{x:280,y:140,r:30}] }
+];
+var TOTAL_PAR = HOLES.reduce(function(s,h){ return s + h.par; }, 0);
+var BEST_KEY = 'minigolf_best_total';
+
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+
+var G = {
+  state: 'ready', // ready | aim | rolling | holed | between | over | paused
+  holeIndex: 0,
+  strokes: 0,          // 本洞杆数
+  totalStrokes: 0,     // 已完成洞的总杆
+  scorecard: [],       // 每洞杆数
+  ball: { x: 210, y: 560, vx: 0, vy: 0 },
+  lastShot: { x: 210, y: 560 },
+  aimAngle: -Math.PI / 2, // 默认朝上
+  aimPower: 0.55,
+  dragging: false,
+  dragStart: null,
+  holedTimer: 0,
+  pausedFrom: null,
+  advanceToken: 0,
+  sound: true,
+  best: 0,
+  sinkAnim: 0
+};
+
+function loadBest(){
+  try { G.best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch(e){ G.best = 0; }
+}
+function saveBest(){
+  try { localStorage.setItem(BEST_KEY, String(G.best)); } catch(e){}
+}
+loadBest();
+
+/* ---------- 音效 ---------- */
+var AC = null;
+function beep(freq, dur, type, vol){
+  if (!G.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  } catch(e){}
+}
+function sfx(name){
+  if (name === 'hit') beep(220, 0.12, 'triangle', 0.2);
+  else if (name === 'bounce') beep(160, 0.07, 'square', 0.07);
+  else if (name === 'splash') { beep(500, 0.25, 'sine', 0.15); setTimeout(function(){ beep(300, 0.3, 'sine', 0.12); }, 90); }
+  else if (name === 'hole') { [523, 659, 784, 1047].forEach(function(f, i){ setTimeout(function(){ beep(f, 0.22, 'sine', 0.16); }, i * 110); }); }
+  else if (name === 'ace') { [523, 659, 784, 1047, 1319].forEach(function(f, i){ setTimeout(function(){ beep(f, 0.3, 'sine', 0.18); }, i * 100); }); }
+}
+
+/* ---------- 物理 ---------- */
+function inSand(x, y){
+  var h = HOLES[G.holeIndex];
+  for (var i = 0; i < h.sand.length; i++){
+    var s = h.sand[i];
+    var dx = x - s.x, dy = y - s.y;
+    if (dx * dx + dy * dy < s.r * s.r) return true;
+  }
+  return false;
+}
+function inWater(x, y){
+  var h = HOLES[G.holeIndex];
+  for (var i = 0; i < h.water.length; i++){
+    var w = h.water[i];
+    if (x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h) return true;
+  }
+  return false;
+}
+// 圆 vs 矩形碰撞：推离 + 沿法线反弹，返回是否撞上
+function collideRect(b, r){
+  var cx = Math.max(r.x, Math.min(b.x, r.x + r.w));
+  var cy = Math.max(r.y, Math.min(b.y, r.y + r.h));
+  var dx = b.x - cx, dy = b.y - cy;
+  var d2 = dx * dx + dy * dy;
+  if (d2 >= BALL_R * BALL_R) return false;
+  var d = Math.sqrt(d2) || 0.001;
+  var nx = dx / d, ny = dy / d;
+  // 球心在矩形内：取最小穿透方向
+  if (d2 === 0){
+    var l = b.x - r.x, ri = r.x + r.w - b.x, t = b.y - r.y, bo = r.y + r.h - b.y;
+    var m = Math.min(l, ri, t, bo);
+    if (m === l){ nx = -1; ny = 0; } else if (m === ri){ nx = 1; ny = 0; }
+    else if (m === t){ nx = 0; ny = -1; } else { nx = 0; ny = 1; }
+    d = BALL_R;
+  }
+  b.x = cx + nx * BALL_R;
+  b.y = cy + ny * BALL_R;
+  var vn = b.vx * nx + b.vy * ny;
+  if (vn < 0){
+    b.vx -= 1.55 * vn * nx;
+    b.vy -= 1.55 * vn * ny;
+    return true;
+  }
+  return false;
+}
+function stepPhysics(){
+  var b = G.ball;
+  var fr = inSand(b.x, b.y) ? SAND_FRICTION : FRICTION;
+  b.x += b.vx; b.y += b.vy;
+  b.vx *= fr; b.vy *= fr;
+  var h = HOLES[G.holeIndex];
+  // 边界反弹
+  if (b.x - BALL_R < BOUND.x){ b.x = BOUND.x + BALL_R; b.vx = Math.abs(b.vx) * 0.55; sfx('bounce'); }
+  if (b.x + BALL_R > BOUND.x + BOUND.w){ b.x = BOUND.x + BOUND.w - BALL_R; b.vx = -Math.abs(b.vx) * 0.55; sfx('bounce'); }
+  if (b.y - BALL_R < BOUND.y){ b.y = BOUND.y + BALL_R; b.vy = Math.abs(b.vy) * 0.55; sfx('bounce'); }
+  if (b.y + BALL_R > BOUND.y + BOUND.h){ b.y = BOUND.y + BOUND.h - BALL_R; b.vy = -Math.abs(b.vy) * 0.55; sfx('bounce'); }
+  // 墙
+  for (var i = 0; i < h.walls.length; i++){
+    if (collideRect(b, h.walls[i])) sfx('bounce');
+  }
+  var speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+  // 进水：罚 1 杆，球回上次击球点
+  if (inWater(b.x, b.y)){
+    sfx('splash');
+    showToast('💦 掉进水池，罚 1 杆！');
+    G.strokes += 1;
+    b.x = G.lastShot.x; b.y = G.lastShot.y; b.vx = 0; b.vy = 0;
+    G.state = 'aim';
+    updateHUD();
+    return;
+  }
+  // 进洞：速度够慢才算，否则弹过洞口
+  var hd = Math.hypot(b.x - h.hole.x, b.y - h.hole.y);
+  if (hd < HOLE_R){
+    if (speed < HOLE_MAX_SPEED){
+      b.x = h.hole.x; b.y = h.hole.y; b.vx = 0; b.vy = 0;
+      G.state = 'holed'; G.holedTimer = 0; G.sinkAnim = 0;
+      if (G.strokes === 1) sfx('ace'); else sfx('hole');
+      return;
+    }
+  }
+  // 停下
+  if (speed < STOP_SPEED){
+    b.vx = 0; b.vy = 0;
+    G.state = 'aim';
+    updateHUD();
+  }
+}
+// 预判落点：纯模拟，不改真实球
+function simulate(x, y, vx, vy, steps){
+  var pts = [];
+  var b = { x: x, y: y, vx: vx, vy: vy };
+  var h = HOLES[G.holeIndex];
+  for (var i = 0; i < steps; i++){
+    var fr = (function(){
+      for (var k = 0; k < h.sand.length; k++){
+        var s = h.sand[k];
+        if ((b.x - s.x) * (b.x - s.x) + (b.y - s.y) * (b.y - s.y) < s.r * s.r) return SAND_FRICTION;
+      }
+      return FRICTION;
+    })();
+    b.x += b.vx; b.y += b.vy;
+    b.vx *= fr; b.vy *= fr;
+    if (b.x - BALL_R < BOUND.x){ b.x = BOUND.x + BALL_R; b.vx = Math.abs(b.vx) * 0.55; }
+    if (b.x + BALL_R > BOUND.x + BOUND.w){ b.x = BOUND.x + BOUND.w - BALL_R; b.vx = -Math.abs(b.vx) * 0.55; }
+    if (b.y - BALL_R < BOUND.y){ b.y = BOUND.y + BALL_R; b.vy = Math.abs(b.vy) * 0.55; }
+    if (b.y + BALL_R > BOUND.y + BOUND.h){ b.y = BOUND.y + BOUND.h - BALL_R; b.vy = -Math.abs(b.vy) * 0.55; }
+    for (var j = 0; j < h.walls.length; j++) collideRect(b, h.walls[j]);
+    if (i % 3 === 0) pts.push({ x: b.x, y: b.y });
+    if (Math.sqrt(b.vx * b.vx + b.vy * b.vy) < STOP_SPEED) break;
+    if (Math.hypot(b.x - h.hole.x, b.y - h.hole.y) < HOLE_R) { pts.push({ x: h.hole.x, y: h.hole.y }); break; }
+  }
+  return pts;
+}
+
+/* ---------- 流程 ---------- */
+function setupHole(idx){
+  var h = HOLES[idx];
+  G.advanceToken++;
+  G.holeIndex = idx;
+  G.strokes = 0;
+  G.ball.x = h.tee.x; G.ball.y = h.tee.y; G.ball.vx = 0; G.ball.vy = 0;
+  G.lastShot.x = h.tee.x; G.lastShot.y = h.tee.y;
+  G.aimAngle = Math.atan2(h.hole.y - h.tee.y, h.hole.x - h.tee.x);
+  G.aimPower = 0.55;
+  G.state = 'aim';
+  updateHUD();
+}
+function start(){
+  G.totalStrokes = 0;
+  G.scorecard = [];
+  setupHole(0);
+  hide(document.getElementById('ovStart'));
+  hide(document.getElementById('ovOver'));
+}
+function reset(){ start(); }
+function shoot(){
+  if (G.state !== 'aim') return false;
+  var v = G.aimPower * MAX_POWER;
+  G.ball.vx = Math.cos(G.aimAngle) * v;
+  G.ball.vy = Math.sin(G.aimAngle) * v;
+  G.lastShot.x = G.ball.x; G.lastShot.y = G.ball.y;
+  G.strokes += 1;
+  G.state = 'rolling';
+  sfx('hit');
+  updateHUD();
+  return true;
+}
+function holeComplete(){
+  var h = HOLES[G.holeIndex];
+  G.scorecard.push(G.strokes);
+  G.totalStrokes += G.strokes;
+  var diff = G.strokes - h.par;
+  var msg = diff <= -2 ? '🦅 老鹰球！' : diff === -1 ? '🐦 小鸟球！' : diff === 0 ? '👏 标准杆！' : diff === 1 ? '柏忌 +1' : '第 ' + (G.holeIndex + 1) + ' 洞：' + G.strokes + ' 杆';
+  if (G.strokes === 1) msg = '🎉 一杆进洞！Hole in One！';
+  showToast(msg);
+  // 进洞后进入过渡态：锁住击球，延迟推进时用快照的洞号 + token，过期回调一律作废
+  var nextIdx = G.holeIndex + 1;
+  var last = G.holeIndex >= HOLES.length - 1;
+  var token = G.advanceToken;
+  G.state = 'between';
+  setTimeout(function(){
+    if (token !== G.advanceToken || G.state !== 'between') return;
+    if (last) finishGame();
+    else setupHole(nextIdx);
+  }, 1400);
+  updateHUD();
+}
+function finishGame(){
+  G.state = 'over';
+  var diff = G.totalStrokes - TOTAL_PAR;
+  var stars = diff <= 0 ? 3 : diff <= 6 ? 2 : 1;
+  var txt = '总杆 ' + G.totalStrokes + ' 杆 · 标准杆 ' + TOTAL_PAR + ' 杆（' + (diff <= 0 ? '低于标准杆 ' + (-diff) + ' 杆' : '高于标准杆 ' + diff + ' 杆') + '）';
+  var isBest = false;
+  if (G.best === 0 || G.totalStrokes < G.best){ G.best = G.totalStrokes; saveBest(); isBest = true; }
+  document.getElementById('overStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  document.getElementById('overText').textContent = txt + (isBest ? ' · 🎉 新纪录！' : ' · 最佳纪录 ' + G.best + ' 杆');
+  var rows = '<tr><th>洞</th>' + HOLES.map(function(_, i){ return '<th>' + (i + 1) + '</th>'; }).join('') + '</tr>';
+  rows += '<tr><td>标准杆</td>' + HOLES.map(function(h){ return '<td>' + h.par + '</td>'; }).join('') + '</tr>';
+  rows += '<tr><td>你的杆数</td>' + G.scorecard.map(function(s){ return '<td><b>' + s + '</b></td>'; }).join('') + '</tr>';
+  document.getElementById('scorecard').innerHTML = rows;
+  show(document.getElementById('ovOver'));
+  updateHUD();
+}
+function restartHole(){
+  if (G.state === 'over' || G.state === 'ready') return;
+  setupHole(G.holeIndex);
+  showToast('↩️ 本洞重开');
+}
+function pause(){
+  if (G.state === 'aim' || G.state === 'rolling'){
+    G.pausedFrom = G.state;
+    G.state = 'paused';
+    show(document.getElementById('ovPause'));
+  }
+}
+function resume(){
+  if (G.state !== 'paused') return;
+  G.state = G.pausedFrom || 'aim';
+  hide(document.getElementById('ovPause'));
+}
+
+/* ---------- 渲染 ---------- */
+function draw(){
+  var h = HOLES[G.holeIndex];
+  // 果岭：条纹草地
+  ctx.fillStyle = '#22a355';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1f9a4e';
+  for (var sy = 0; sy < H; sy += 52) ctx.fillRect(0, sy, W, 26);
+  // 果岭边界
+  ctx.strokeStyle = '#166534'; ctx.lineWidth = 4;
+  ctx.strokeRect(BOUND.x, BOUND.y, BOUND.w, BOUND.h);
+  // 沙坑
+  for (var i = 0; i < h.sand.length; i++){
+    var s = h.sand[i];
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#f5d78e'; ctx.fill();
+    ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#e8b64c';
+    ctx.beginPath(); ctx.arc(s.x - 14, s.y + 8, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(s.x + 16, s.y - 12, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // 水池
+  for (var j = 0; j < h.water.length; j++){
+    var w = h.water[j];
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 3;
+    ctx.strokeRect(w.x, w.y, w.w, w.h);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w.x + 8, w.y + w.h / 2);
+    ctx.bezierCurveTo(w.x + w.w * 0.3, w.y + 6, w.x + w.w * 0.6, w.y + w.h - 6, w.x + w.w - 8, w.y + w.h / 2);
+    ctx.stroke();
+  }
+  // 墙
+  for (var k = 0; k < h.walls.length; k++){
+    var wl = h.walls[k];
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(wl.x, wl.y, wl.w, wl.h);
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+    ctx.strokeRect(wl.x, wl.y, wl.w, wl.h);
+  }
+  // 洞口 + 旗杆
+  ctx.beginPath(); ctx.arc(h.hole.x, h.hole.y, HOLE_R, 0, Math.PI * 2);
+  ctx.fillStyle = '#111827'; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(h.hole.x, h.hole.y); ctx.lineTo(h.hole.x, h.hole.y - 44); ctx.stroke();
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.moveTo(h.hole.x, h.hole.y - 44);
+  ctx.lineTo(h.hole.x + 22, h.hole.y - 36);
+  ctx.lineTo(h.hole.x, h.hole.y - 28);
+  ctx.closePath(); ctx.fill();
+  // 发球台标记
+  ctx.beginPath(); ctx.arc(h.tee.x, h.tee.y, 13, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  // 瞄准虚线 + 箭头（仅待击球时）
+  if (G.state === 'aim' && !G.dragging){
+    var v = G.aimPower * MAX_POWER;
+    var pts = simulate(G.ball.x, G.ball.y, Math.cos(G.aimAngle) * v, Math.sin(G.aimAngle) * v, 90);
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    for (var p = 0; p < pts.length; p++){
+      ctx.beginPath(); ctx.arc(pts[p].x, pts[p].y, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    var ax = G.ball.x + Math.cos(G.aimAngle) * 34, ay = G.ball.y + Math.sin(G.aimAngle) * 34;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(G.ball.x, G.ball.y); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(ax + Math.cos(G.aimAngle) * 10, ay + Math.sin(G.aimAngle) * 10);
+    ctx.lineTo(ax + Math.cos(G.aimAngle + 2.5) * 9, ay + Math.sin(G.aimAngle + 2.5) * 9);
+    ctx.lineTo(ax + Math.cos(G.aimAngle - 2.5) * 9, ay + Math.sin(G.aimAngle - 2.5) * 9);
+    ctx.closePath(); ctx.fill();
+  }
+  // 拖动时的拉力线
+  if (G.dragging && G.dragStart){
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(G.ball.x, G.ball.y); ctx.lineTo(G.dragStart.x, G.dragStart.y); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // 球（进洞时缩小下沉）
+  var br = BALL_R * (G.state === 'holed' ? Math.max(0.2, 1 - G.sinkAnim * 0.09) : 1);
+  ctx.beginPath(); ctx.arc(G.ball.x + 2, G.ball.y + 3, br, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(G.ball.x, G.ball.y, br, 0, Math.PI * 2);
+  var grad = ctx.createRadialGradient(G.ball.x - 3, G.ball.y - 3, 1, G.ball.x, G.ball.y, br);
+  grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; ctx.stroke();
+  // 洞名水印
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('第 ' + (G.holeIndex + 1) + ' 洞 · ' + h.name, BOUND.x + 8, BOUND.y + 24);
+}
+
+/* ---------- 主循环 ---------- */
+function update(){
+  if (G.state === 'rolling') stepPhysics();
+  else if (G.state === 'holed'){
+    G.holedTimer++;
+    G.sinkAnim++;
+    if (G.holedTimer >= 40){ holeComplete(); }
+  }
+  draw();
+  // 力度条
+  var pf = document.getElementById('powerFill');
+  var pt = document.getElementById('powerTxt');
+  if (G.state === 'aim'){
+    pf.style.width = Math.round(G.aimPower * 100) + '%';
+    pt.textContent = G.dragging ? '松手击球！' : '力度 ' + Math.round(G.aimPower * 100) + '% · 拖动小球或用键盘微调';
+  } else if (G.state === 'rolling'){
+    pf.style.width = '0%';
+    pt.textContent = '球在滚动…';
+  }
+}
+var rafId = null;
+function loop(){
+  if (G.state !== 'paused') update();
+  rafId = requestAnimationFrame(loop);
+}
+
+/* ---------- HUD / 工具 ---------- */
+function updateHUD(){
+  var h = HOLES[G.holeIndex];
+  document.getElementById('hudHole').textContent = '第 ' + (G.holeIndex + 1) + ' / 9 洞';
+  document.getElementById('hudHoleName').textContent = h.name;
+  document.getElementById('hudStrokes').textContent = G.strokes + ' 杆';
+  document.getElementById('hudPar').textContent = '标准杆 ' + h.par;
+  document.getElementById('hudTotal').textContent = '总杆 ' + G.totalStrokes + ' · 标准杆 ' + TOTAL_PAR;
+}
+function show(el){ el.classList.remove('hidden'); }
+function hide(el){ el.classList.add('hidden'); }
+var toastTimer = null;
+function showToast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.add('hidden'); }, 1400);
+}
+
+/* ---------- 输入 ---------- */
+function canvasPos(e){
+  var r = cv.getBoundingClientRect();
+  var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+}
+function onDown(e){
+  if (G.state !== 'aim') return;
+  var p = canvasPos(e);
+  if (Math.hypot(p.x - G.ball.x, p.y - G.ball.y) < 46){
+    G.dragging = true;
+    G.dragStart = p;
+    e.preventDefault();
+  }
+}
+function onMove(e){
+  if (!G.dragging) return;
+  var p = canvasPos(e);
+  var dx = G.ball.x - p.x, dy = G.ball.y - p.y; // 往反方向拉
+  var len = Math.hypot(dx, dy);
+  if (len < 6) return;
+  G.aimAngle = Math.atan2(dy, dx);
+  G.aimPower = Math.min(1, len / 150);
+  e.preventDefault();
+}
+function onUp(e){
+  if (!G.dragging) return;
+  G.dragging = false;
+  G.dragStart = null;
+  shoot();
+}
+cv.addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp);
+cv.addEventListener('touchstart', onDown, { passive: false });
+cv.addEventListener('touchmove', onMove, { passive: false });
+cv.addEventListener('touchend', onUp);
+document.addEventListener('keydown', function(e){
+  if (G.state === 'ready' || G.state === 'over') return;
+  if (e.key === 'ArrowLeft'){ G.aimAngle -= 0.08; e.preventDefault(); }
+  else if (e.key === 'ArrowRight'){ G.aimAngle += 0.08; e.preventDefault(); }
+  else if (e.key === 'ArrowUp'){ G.aimPower = Math.min(1, G.aimPower + 0.05); e.preventDefault(); }
+  else if (e.key === 'ArrowDown'){ G.aimPower = Math.max(0.1, G.aimPower - 0.05); e.preventDefault(); }
+  else if (e.key === ' '){ shoot(); e.preventDefault(); }
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden && (G.state === 'aim' || G.state === 'rolling')) pause();
+});
+
+document.getElementById('btnStart').addEventListener('click', function(){ start(); });
+document.getElementById('btnAgain').addEventListener('click', function(){ start(); });
+document.getElementById('btnShoot').addEventListener('click', function(){ shoot(); });
+document.getElementById('btnHole').addEventListener('click', function(){ restartHole(); });
+document.getElementById('btnRestart').addEventListener('click', function(){ start(); showToast('🔄 从第 1 洞重新开始'); });
+document.getElementById('btnPause').addEventListener('click', function(){ if (G.state === 'paused') resume(); else pause(); });
+document.getElementById('btnResume').addEventListener('click', function(){ resume(); });
+document.getElementById('btnSound').addEventListener('click', function(){
+  G.sound = !G.sound;
+  this.textContent = G.sound ? '🔊 音效开' : '🔇 音效关';
+});
+
+if (G.best > 0) document.getElementById('bestLine').textContent = '🏅 你的最佳纪录：' + G.best + ' 杆（标准杆 ' + TOTAL_PAR + '）';
+updateHUD();
+draw();
+loop();
+window.__run = {
+  G: G, HOLES: HOLES, TOTAL_PAR: TOTAL_PAR,
+  update: update, start: start, reset: reset, shoot: shoot,
+  simulate: simulate, setupHole: setupHole, restartHole: restartHole,
+  pause: pause, resume: resume, holeComplete: holeComplete, finishGame: finishGame,
+  getBest: function(){ return G.best; }
+};
+})();
+</script>
+</body>
+</html>
