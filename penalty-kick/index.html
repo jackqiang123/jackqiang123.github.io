@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>点球大战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0b2a1e 0%,#14532d 55%,#166534 100%);min-height:100vh;color:#f0fdf4}
+  .wrap{max-width:480px;margin:0 auto;padding:10px 12px 28px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px}
+  .back{color:#bbf7d0;text-decoration:none;font-size:15px;font-weight:700}
+  .back:active{opacity:.6}
+  .title{font-size:19px;letter-spacing:2px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .mute{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:19px;cursor:pointer}
+  .scoreboard{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sb-item{text-align:center;min-width:56px}
+  .sb-item .num{font-size:22px;font-weight:900;line-height:1.1}
+  .sb-item .lab{font-size:11px;color:#bbf7d0;margin-top:2px}
+  .dots{display:flex;gap:6px;justify-content:center;margin-top:4px}
+  .dot{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.5);font-size:9px;line-height:11px;text-align:center;color:#fff}
+  .dot.goal{background:#22c55e;border-color:#86efac}
+  .dot.miss{background:#ef4444;border-color:#fca5a5}
+  .dot.now{background:#facc15;border-color:#fef08a;animation:pulse 1s infinite}
+  @keyframes pulse{50%{transform:scale(1.25)}}
+  .stage{position:relative;margin-top:12px;border-radius:18px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.22)}
+  canvas{display:block;width:100%;height:auto;touch-action:none}
+  .banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.72);border:2px solid rgba(255,255,255,.35);border-radius:16px;padding:14px 22px;text-align:center;opacity:0;pointer-events:none;transition:.18s;z-index:5;min-width:210px}
+  .banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .banner .big{font-size:30px;font-weight:900}
+  .banner .sub{font-size:13px;color:#d1fae5;margin-top:4px;line-height:1.6}
+  .overlay{position:absolute;inset:0;background:rgba(2,20,10,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:6}
+  .overlay.hidden{display:none}
+  .overlay .emoji{font-size:56px}
+  .overlay h2{font-size:26px;margin:12px 0 8px;letter-spacing:2px}
+  .overlay p{font-size:14px;line-height:1.9;color:#d1fae5}
+  .overlay .hl{color:#fde047;font-weight:800}
+  .btn{display:block;width:100%;margin-top:16px;padding:15px 0;border:none;border-radius:16px;font-size:19px;font-weight:900;letter-spacing:3px;color:#fff;background:linear-gradient(180deg,#f59e0b,#ea580c);box-shadow:0 6px 0 #9a3412,0 10px 20px rgba(0,0,0,.35);cursor:pointer;font-family:inherit}
+  .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #9a3412}
+  .btn:disabled{filter:grayscale(.8);opacity:.55;cursor:default}
+  .btn.green{background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 6px 0 #14532d,0 10px 20px rgba(0,0,0,.35)}
+  .btn.green:active{box-shadow:0 2px 0 #14532d}
+  .btn.small{width:auto;padding:11px 26px;font-size:16px;margin-top:14px}
+  .power-wrap{margin-top:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:12px 14px 14px}
+  .power-label{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#d1fae5;margin-bottom:8px}
+  .power-label .val{color:#fde047}
+  .power-track{position:relative;height:22px;border-radius:999px;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 30%,#22c55e 55%,#22c55e 88%,#ef4444 100%);overflow:visible}
+  .power-marker{position:absolute;top:-5px;width:6px;height:32px;background:#fff;border:2px solid #111827;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 8px rgba(255,255,255,.8)}
+  .power-hint{font-size:12px;color:#bbf7d0;margin-top:8px;line-height:1.6;text-align:center}
+  .tips{margin-top:12px;font-size:12.5px;line-height:1.9;color:#bbf7d0;text-align:center}
+  .tips b{color:#fde047}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <div class="title">⚽ 点球大战</div>
+    <button class="mute" id="btnMute" title="音效开关">🔊</button>
+  </div>
+
+  <div class="scoreboard">
+    <div class="sb-item"><div class="num" id="sbRound">1/5</div><div class="lab">第几脚</div><div class="dots" id="sbDots"></div></div>
+    <div class="sb-item"><div class="num" id="sbGoals">0</div><div class="lab">进球</div></div>
+    <div class="sb-item"><div class="num" id="sbScore">0</div><div class="lab">得分</div></div>
+    <div class="sb-item"><div class="num" id="sbBest">0</div><div class="lab">最佳进球</div></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="420" height="640"></canvas>
+    <div class="banner" id="banner"><div class="big" id="bannerBig">⚽ 进球！</div><div class="sub" id="bannerSub"></div></div>
+    <div class="overlay" id="ovStart">
+      <div class="emoji">⚽🧤</div>
+      <h2>点球大战</h2>
+      <p>你有 <span class="hl">5 脚点球</span>，进 <span class="hl">3 球以上</span>就赢！<br>
+      ① 拖动准星瞄准球门角落<br>
+      ② 力量条摆动时点「射门」锁定力量<br>
+      ③ 绿色力量区最稳，瞄死角最难扑<br>
+      守门员越到后面扑得越准，小心！</p>
+      <button class="btn green small" id="btnStart">开始罚点球</button>
+      <p style="margin-top:12px;font-size:12px">键盘：方向键移准星 · 空格射门</p>
+    </div>
+    <div class="overlay hidden" id="ovOver">
+      <div class="emoji" id="ovEmoji">🏆</div>
+      <h2 id="ovTitle">赢啦！</h2>
+      <p id="ovText"></p>
+      <button class="btn green small" id="btnAgain">再来一局</button>
+    </div>
+  </div>
+
+  <div class="power-wrap">
+    <div class="power-label"><span>💪 射门力量</span><span class="val" id="powerVal">—</span></div>
+    <div class="power-track"><div class="power-marker" id="powerMarker" style="left:0%"></div></div>
+    <div class="power-hint">绿色区最稳 · 太轻容易被抱住 · 太重会打飞<br>瞄准球门四角死角，守门员够不着！</div>
+  </div>
+
+  <button class="btn" id="btnShoot" disabled>🦶 射 门 ！</button>
+
+  <div class="tips">拖动球门里的 <b>◎ 准星</b> 瞄准 · 点「射门」或按空格起脚<br>第 4、5 脚守门员反应更快，死角是你的朋友</div>
+</div>
+
+<script>
+'use strict';
+/* 点球大战 Penalty Shootout — 5 kicks, 3+ goals to win. Canvas-drawn stadium. */
+var W = 420, H = 640;
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var GOAL = { x0: 70, x1: 350, y0: 170, y1: 310 };       // goal mouth
+var SPOT = { x: 210, y: 545 };                          // penalty spot / ball home
+var KEEPER_HOME = { x: 210, y: 296 };
+var TOTAL_KICKS = 5, WIN_GOALS = 3;
+
+var G = {
+  state: 'ready',      // ready | aim | flight | result | over
+  kick: 1,             // 1..5
+  goals: 0,
+  score: 0,
+  results: [],         // 'goal' | 'saved' | 'miss' per kick
+  aim: { x: 210, y: 225 },
+  power: 0, powerDir: 1, powerSpeed: 2.1,
+  keeper: { x: KEEPER_HOME.x, y: KEEPER_HOME.y, dive: null, rot: 0 },
+  ball: { x: SPOT.x, y: SPOT.y, r: 16, t: 0 },
+  flight: null,        // {from, to, keeperFrom, keeperTo, dur, outcome}
+  frame: 0, resultTimer: 0,
+  best: 0, wins: 0,
+  muted: false,
+  shot: null           // last resolved outcome {kind, text, sub, pts}
+};
+
+try {
+  G.best = parseInt(localStorage.getItem('pk_best_goals') || '0', 10) || 0;
+  G.wins = parseInt(localStorage.getItem('pk_wins') || '0', 10) || 0;
+} catch (e) {}
+
+/* ---------- audio (tiny WebAudio bleeps, guarded) ---------- */
+var AC = null;
+function beep(freq, dur, type, vol) {
+  if (G.muted) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  } catch (e) {}
+}
+function cheer() {
+  if (G.muted) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    [523, 659, 784, 1047].forEach(function (f, i) {
+      setTimeout(function () { beep(f, 0.22, 'triangle', 0.14); }, i * 90);
+    });
+  } catch (e) {}
+}
+function whistle() { beep(2200, 0.12, 'square', 0.06); setTimeout(function(){ beep(2200, 0.2, 'square', 0.06); }, 140); }
+
+/* ---------- crowd (precomputed dots, visual only) ---------- */
+var crowd = [];
+(function () {
+  var colors = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#f472b6', '#e2e8f0', '#a78bfa'];
+  for (var i = 0; i < 260; i++) {
+    crowd.push({ x: 8 + Math.random() * (W - 16), y: 18 + Math.random() * 108, r: 2 + Math.random() * 2.4, c: colors[(Math.random() * colors.length) | 0] });
+  }
+})();
+
+/* ---------- DOM helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function showBanner(big, sub) {
+  $('bannerBig').textContent = big; $('bannerSub').textContent = sub || '';
+  $('banner').classList.add('show');
+}
+function hideBanner() { $('banner').classList.remove('show'); }
+function updateHUD() {
+  $('sbRound').textContent = Math.min(G.kick, TOTAL_KICKS) + '/' + TOTAL_KICKS;
+  $('sbGoals').textContent = G.goals;
+  $('sbScore').textContent = G.score;
+  $('sbBest').textContent = G.best;
+  var dots = $('sbDots'); dots.innerHTML = '';
+  for (var i = 0; i < TOTAL_KICKS; i++) {
+    var d = document.createElement('div');
+    d.className = 'dot' + (G.results[i] === 'goal' ? ' goal' : G.results[i] ? ' miss' : (i === G.kick - 1 && G.state !== 'over' ? ' now' : ''));
+    d.textContent = G.results[i] === 'goal' ? '✓' : G.results[i] ? '✗' : '';
+    dots.appendChild(d);
+  }
+  $('powerVal').textContent = G.state === 'aim' ? Math.round(G.power) : '—';
+  $('btnShoot').disabled = G.state !== 'aim';
+}
+function setPowerMarker() {
+  $('powerMarker').style.left = G.power + '%';
+}
+
+/* ---------- keeper AI ---------- */
+function pickKeeperDive(aim) {
+  // Later kicks: keeper reads the shot more often and reaches further.
+  var readP = 0.16 + G.kick * 0.045;
+  var tx, ty;
+  if (Math.random() < readP) {
+    // dive toward the aim's third, with error
+    tx = aim.x + (Math.random() - 0.5) * 90;
+    ty = aim.y + (Math.random() - 0.5) * 70;
+  } else {
+    tx = GOAL.x0 + 25 + Math.random() * (GOAL.x1 - GOAL.x0 - 50);
+    ty = GOAL.y0 + 25 + Math.random() * (GOAL.y1 - GOAL.y0 - 45);
+  }
+  tx = Math.max(GOAL.x0 + 8, Math.min(GOAL.x1 - 8, tx));
+  ty = Math.max(GOAL.y0 + 12, Math.min(GOAL.y1 - 8, ty));
+  return { x: tx, y: ty };
+}
+function keeperReach() { return 42 + G.kick * 3; } // px; grows each kick
+
+/* ---------- outcome (pure-ish, testable) ---------- */
+function resolveKick(aim, power, dive) {
+  var pts = 0, kind, text, sub;
+  var inX = aim.x >= GOAL.x0 && aim.x <= GOAL.x1;
+  var inY = aim.y >= GOAL.y0 && aim.y <= GOAL.y1;
+  if (!inY && aim.y < GOAL.y0) {
+    kind = 'miss'; text = '🚀 打飞了！'; sub = '力量太大，球飞出了横梁';
+  } else if (!inX) {
+    kind = 'miss'; text = '💨 打偏了！'; sub = '球擦着立柱飞出了界外';
+  } else if (!inY) {
+    kind = 'miss'; text = '💨 打偏了！'; sub = '球贴着地面滚出了底线';
+  } else {
+    var d = Math.hypot(aim.x - dive.x, aim.y - dive.y);
+    var reach = keeperReach();
+    if (power < 45) reach += 20; // weak shot: easy catch
+    if (d < reach && power < 96) {
+      kind = 'saved'; text = '🧤 被扑出！'; sub = '守门员飞身把球抱住了';
+    } else {
+      kind = 'goal'; pts = 100;
+      var corner = (aim.x < GOAL.x0 + 34 || aim.x > GOAL.x1 - 34) && aim.y < GOAL.y0 + 55;
+      if (corner) { pts += 25; text = '🎯 死角破门！'; sub = '直挂死角，守门员望尘莫及 +125 分'; }
+      else if (power >= 88) { pts += 10; text = '💥 大力破门！'; sub = '势大力沉，守门员碰到也挡不住 +110 分'; }
+      else { text = '⚽ 进球！'; sub = '球应声入网 +100 分'; }
+    }
+  }
+  return { kind: kind, text: text, sub: sub, pts: pts };
+}
+
+/* ---------- flow ---------- */
+function startGame() {
+  G.kick = 1; G.goals = 0; G.score = 0; G.results = [];
+  G.aim = { x: 210, y: 225 };
+  G.power = 0; G.powerDir = 1;
+  G.ball = { x: SPOT.x, y: SPOT.y, r: 16, t: 0 };
+  G.keeper = { x: KEEPER_HOME.x, y: KEEPER_HOME.y, dive: null, rot: 0 };
+  G.flight = null; G.shot = null;
+  hideBanner();
+  $('ovStart').classList.add('hidden');
+  $('ovOver').classList.add('hidden');
+  G.state = 'aim';
+  whistle();
+  updateHUD(); setPowerMarker();
+}
+function shoot() {
+  if (G.state !== 'aim') return;
+  var dive = pickKeeperDive(G.aim);
+  var shot = resolveKick(G.aim, G.power, dive);
+  G.shot = shot;
+  G.flight = {
+    from: { x: SPOT.x, y: SPOT.y }, to: { x: G.aim.x, y: G.aim.y },
+    keeperFrom: { x: KEEPER_HOME.x, y: KEEPER_HOME.y }, keeperTo: dive,
+    t: 0, dur: 26, outcome: shot
+  };
+  G.keeper.dive = dive;
+  G.state = 'flight';
+  beep(180, 0.12, 'triangle', 0.2);
+  updateHUD();
+}
+function finishFlight() {
+  var shot = G.flight.outcome;
+  G.results.push(shot.kind);
+  if (shot.kind === 'goal') { G.goals++; G.score += shot.pts; cheer(); }
+  else if (shot.kind === 'saved') { beep(220, 0.25, 'sawtooth', 0.1); }
+  else { beep(160, 0.3, 'sawtooth', 0.1); }
+  showBanner(shot.text, shot.sub);
+  G.state = 'result';
+  G.resultTimer = 0;
+  updateHUD();
+}
+function nextKick() {
+  hideBanner();
+  if (G.kick >= TOTAL_KICKS) { endGame(); return; }
+  G.kick++;
+  G.aim = { x: 210, y: 225 };
+  G.power = 0; G.powerDir = 1;
+  G.ball = { x: SPOT.x, y: SPOT.y, r: 16, t: 0 };
+  G.keeper = { x: KEEPER_HOME.x, y: KEEPER_HOME.y, dive: null, rot: 0 };
+  G.flight = null;
+  G.state = 'aim';
+  updateHUD(); setPowerMarker();
+}
+function endGame() {
+  G.state = 'over';
+  var won = G.goals >= WIN_GOALS;
+  if (G.goals > G.best) {
+    G.best = G.goals;
+    try { localStorage.setItem('pk_best_goals', String(G.best)); } catch (e) {}
+  }
+  if (won) {
+    G.wins++;
+    try { localStorage.setItem('pk_wins', String(G.wins)); } catch (e) {}
+    cheer();
+  }
+  $('ovEmoji').textContent = won ? '🏆' : '😢';
+  $('ovTitle').textContent = won ? '赢啦！点球王！' : '差一点点…';
+  $('ovText').innerHTML = '5 脚罚进 <b class="hl" style="color:#fde047">' + G.goals + ' 球</b>，得分 <b style="color:#fde047">' + G.score + '</b> 分<br>' +
+    (won ? '守门员都被你打服了！' : '需要进 3 球才算赢，再试一次吧！') +
+    '<br>历史最佳进球：' + G.best + ' 球 · 胜场：' + G.wins;
+  $('ovOver').classList.remove('hidden');
+  updateHUD();
+}
+
+/* ---------- update loop (rAF; tests drive update() manually) ---------- */
+function update() {
+  G.frame++;
+  if (G.state === 'aim') {
+    G.power += G.powerDir * G.powerSpeed;
+    if (G.power >= 100) { G.power = 100; G.powerDir = -1; }
+    if (G.power <= 0) { G.power = 0; G.powerDir = 1; }
+    setPowerMarker();
+    $('powerVal').textContent = Math.round(G.power);
+  } else if (G.state === 'flight' && G.flight) {
+    var f = G.flight;
+    f.t++;
+    var p = Math.min(1, f.t / f.dur);
+    var e = 1 - Math.pow(1 - p, 2); // easeOut
+    G.ball.x = f.from.x + (f.to.x - f.from.x) * e;
+    G.ball.y = f.from.y + (f.to.y - f.from.y) * e - Math.sin(p * Math.PI) * 26;
+    G.ball.r = 16 - p * 3.5;
+    var ke = 1 - Math.pow(1 - p, 3);
+    G.keeper.x = f.keeperFrom.x + (f.keeperTo.x - f.keeperFrom.x) * ke;
+    G.keeper.y = f.keeperFrom.y + (f.keeperTo.y - f.keeperFrom.y) * ke * 0.55;
+    G.keeper.rot = (f.keeperTo.x > f.keeperFrom.x ? 1 : -1) * ke * 1.15;
+    if (p >= 1) finishFlight();
+  } else if (G.state === 'result') {
+    G.resultTimer++;
+    if (G.resultTimer > 95) nextKick(); // auto-advance ~1.6s
+  }
+  draw();
+}
+function loop() {
+  update();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- drawing ---------- */
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawBall(x, y, r) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(x, y + r * 0.95, r * 0.9, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+  var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cbd5e1');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  for (var i = 0; i < 5; i++) {
+    var a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawKeeper() {
+  var k = G.keeper;
+  ctx.save();
+  ctx.translate(k.x, k.y);
+  ctx.rotate(k.rot || 0);
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(0, 16, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+  // legs
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(-10, 16); ctx.moveTo(6, 2); ctx.lineTo(11, 16); ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath(); ctx.arc(-10, 17, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(11, 17, 4.5, 0, Math.PI * 2); ctx.fill();
+  // body: red jersey
+  ctx.fillStyle = '#dc2626';
+  roundRect(-15, -26, 30, 32, 9); ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('1', 0, -10);
+  // arms: toward dive direction when diving, else slightly out
+  var reach = G.state === 'flight' || G.state === 'result' ? 1 : 0.35;
+  var dir = (G.keeper.dive && G.keeper.dive.x < KEEPER_HOME.x) ? -1 : 1;
+  ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-13, -20); ctx.lineTo(-13 - dir * 4 - 16 * reach * (dir < 0 ? 1 : 0.4), -30 - 8 * reach); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(13, -20); ctx.lineTo(13 + 16 * reach * (dir > 0 ? 1 : 0.4), -30 - 8 * reach); ctx.stroke();
+  // gloves
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath(); ctx.arc(-13 - dir * 4 - 16 * reach * (dir < 0 ? 1 : 0.4), -32 - 8 * reach, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(13 + 16 * reach * (dir > 0 ? 1 : 0.4), -32 - 8 * reach, 6, 0, Math.PI * 2); ctx.fill();
+  // head
+  ctx.fillStyle = '#fcd9b8';
+  ctx.beginPath(); ctx.arc(0, -36, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.arc(0, -39, 11, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.arc(-4, -36, 1.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(4, -36, 1.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function draw() {
+  // sky + stands
+  var sky = ctx.createLinearGradient(0, 0, 0, 170);
+  sky.addColorStop(0, '#0f172a'); sky.addColorStop(1, '#1e3a5f');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 170);
+  // floodlights
+  ctx.fillStyle = 'rgba(255,255,220,.9)';
+  ctx.beginPath(); ctx.arc(28, 22, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(W - 28, 22, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,220,.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(28, 22); ctx.lineTo(90, 150); ctx.moveTo(28, 22); ctx.lineTo(150, 150); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W - 28, 22); ctx.lineTo(W - 90, 150); ctx.moveTo(W - 28, 22); ctx.lineTo(W - 150, 150); ctx.stroke();
+  // crowd
+  crowd.forEach(function (c) {
+    ctx.fillStyle = c.c;
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('★ 点 球 大 战 · 满 座 ★', W / 2, 152);
+  // pitch
+  var pitch = ctx.createLinearGradient(0, 165, 0, H);
+  pitch.addColorStop(0, '#22c55e'); pitch.addColorStop(1, '#15803d');
+  ctx.fillStyle = pitch; ctx.fillRect(0, 165, W, H - 165);
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  for (var s = 0; s < 6; s++) { if (s % 2 === 0) ctx.fillRect(0, 165 + s * 80, W, 80); }
+  // penalty box lines
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(30, 310); ctx.lineTo(30, 470); ctx.lineTo(390, 470); ctx.lineTo(390, 310); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(110, 310); ctx.lineTo(110, 400); ctx.lineTo(310, 400); ctx.lineTo(310, 310); ctx.stroke();
+  ctx.beginPath(); ctx.arc(210, 400, 62, 0.35, Math.PI - 0.35); ctx.stroke();
+  // goal: net + posts
+  ctx.fillStyle = 'rgba(255,255,255,.14)';
+  ctx.fillRect(GOAL.x0, GOAL.y0, GOAL.x1 - GOAL.x0, GOAL.y1 - GOAL.y0);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+  for (var nx = GOAL.x0 + 14; nx < GOAL.x1; nx += 14) { ctx.beginPath(); ctx.moveTo(nx, GOAL.y0); ctx.lineTo(nx, GOAL.y1); ctx.stroke(); }
+  for (var ny = GOAL.y0 + 14; ny < GOAL.y1; ny += 14) { ctx.beginPath(); ctx.moveTo(GOAL.x0, ny); ctx.lineTo(GOAL.x1, ny); ctx.stroke(); }
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(GOAL.x0, GOAL.y0); ctx.lineTo(GOAL.x0, GOAL.y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(GOAL.x1, GOAL.y0); ctx.lineTo(GOAL.x1, GOAL.y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(GOAL.x0 - 3, GOAL.y0); ctx.lineTo(GOAL.x1 + 3, GOAL.y0); ctx.stroke();
+  // keeper (behind ball when ball flies past? keeper drawn before ball: ball in front)
+  drawKeeper();
+  // penalty spot + ball
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  ctx.beginPath(); ctx.arc(SPOT.x, SPOT.y + 26, 4, 0, Math.PI * 2); ctx.fill();
+  drawBall(G.ball.x, G.ball.y, G.ball.r);
+  // aim reticle (only while aiming)
+  if (G.state === 'aim') {
+    var a = G.aim;
+    ctx.save();
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(a.x, a.y, 15, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(a.x - 22, a.y); ctx.lineTo(a.x - 8, a.y);
+    ctx.moveTo(a.x + 8, a.y); ctx.lineTo(a.x + 22, a.y);
+    ctx.moveTo(a.x, a.y - 22); ctx.lineTo(a.x, a.y - 8);
+    ctx.moveTo(a.x, a.y + 8); ctx.lineTo(a.x, a.y + 22);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(a.x, a.y, 3.5, 0, Math.PI * 2); ctx.fill();
+    // hint when outside the goal
+    if (a.x < GOAL.x0 || a.x > GOAL.x1 || a.y < GOAL.y0 || a.y > GOAL.y1) {
+      ctx.fillStyle = 'rgba(239,68,68,.95)';
+      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('⚠ 在球门外，会打偏！', W / 2, 340);
+    }
+    ctx.restore();
+  }
+  // flight target marker
+  if (G.state === 'flight' && G.flight) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(253,224,71,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(G.flight.to.x, G.flight.to.y, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/* ---------- input ---------- */
+function canvasPos(e) {
+  var r = cv.getBoundingClientRect();
+  var cx = (e.touches ? e.touches[0].clientX : e.clientX);
+  var cy = (e.touches ? e.touches[0].clientY : e.clientY);
+  return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+}
+function clampAim(p) {
+  return {
+    x: Math.max(40, Math.min(W - 40, p.x)),
+    y: Math.max(130, Math.min(340, p.y))
+  };
+}
+var dragging = false;
+cv.addEventListener('pointerdown', function (e) {
+  if (G.state !== 'aim') return;
+  dragging = true;
+  G.aim = clampAim(canvasPos(e));
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', function (e) {
+  if (!dragging || G.state !== 'aim') return;
+  G.aim = clampAim(canvasPos(e));
+  e.preventDefault();
+});
+window.addEventListener('pointerup', function () { dragging = false; });
+document.addEventListener('keydown', function (e) {
+  if (G.state === 'aim') {
+    var step = e.shiftKey ? 4 : 12;
+    if (e.key === 'ArrowLeft') { G.aim.x = Math.max(40, G.aim.x - step); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { G.aim.x = Math.min(W - 40, G.aim.x + step); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { G.aim.y = Math.max(130, G.aim.y - step); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { G.aim.y = Math.min(340, G.aim.y + step); e.preventDefault(); }
+    else if (e.key === ' ' || e.key === 'Enter') { shoot(); e.preventDefault(); }
+  } else if ((e.key === ' ' || e.key === 'Enter')) {
+    if (G.state === 'ready') startGame();
+    else if (G.state === 'over') startGame();
+    else if (G.state === 'result') nextKick();
+  }
+});
+$('btnStart').addEventListener('click', startGame);
+$('btnAgain').addEventListener('click', startGame);
+$('btnShoot').addEventListener('click', shoot);
+$('btnMute').addEventListener('click', function () {
+  G.muted = !G.muted;
+  $('btnMute').textContent = G.muted ? '🔇' : '🔊';
+});
+
+updateHUD();
+draw();
+requestAnimationFrame(loop);
+
+/* test hook */
+window.__run = {
+  G: G, GOAL: GOAL, SPOT: SPOT, TOTAL_KICKS: TOTAL_KICKS, WIN_GOALS: WIN_GOALS,
+  update: update, draw: draw, startGame: startGame, shoot: shoot, nextKick: nextKick,
+  resolveKick: resolveKick, pickKeeperDive: pickKeeperDive,
+  setAim: function (x, y) { G.aim = clampAim({ x: x, y: y }); },
+  setPower: function (p) { G.power = p; },
+  getBest: function () { return G.best; }
+};
+</script>
+</body>
+</html>
