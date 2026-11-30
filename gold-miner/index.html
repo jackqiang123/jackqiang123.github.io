@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>黄金矿工大作战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#1b2a4a 0%,#2c4a6e 45%,#4a3220 100%);min-height:100vh;color:#fff;display:flex;flex-direction:column;align-items:center}
+  .top{width:100%;max-width:480px;padding:10px 14px 0;display:flex;align-items:center;gap:10px}
+  .back{color:#ffd76a;text-decoration:none;font-size:15px;font-weight:700;white-space:nowrap}
+  h1{font-size:20px;flex:1;text-align:center;letter-spacing:2px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .mute{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;width:38px;height:38px;font-size:18px;cursor:pointer}
+  .hud{width:100%;max-width:480px;padding:8px 14px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px 4px;text-align:center}
+  .stat .k{font-size:11px;color:#cfe3ff}
+  .stat .v{font-size:17px;font-weight:800;color:#ffd76a}
+  .stat .v.warn{color:#ff6b6b}
+  .barwrap{width:100%;max-width:480px;padding:8px 14px 0}
+  .barlabel{font-size:12px;color:#ffe9a8;display:flex;justify-content:space-between;margin-bottom:4px}
+  .bar{height:10px;background:rgba(0,0,0,.4);border-radius:99px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#f6c453,#f39c12);width:0%}
+  #cv{display:block;width:100%;max-width:480px;height:auto;touch-action:none;cursor:pointer;background:#6b4a2f}
+  .controls{width:100%;max-width:480px;padding:10px 14px 18px;display:flex;gap:10px}
+  .btn{flex:1;border:none;border-radius:16px;padding:15px 8px;font-size:18px;font-weight:800;cursor:pointer;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+  #btnClaw{background:linear-gradient(180deg,#f6c453,#e67e22)}
+  #btnBomb{background:linear-gradient(180deg,#e74c3c,#c0392b);flex:.7}
+  #btnPause{background:linear-gradient(180deg,#3498db,#2471a3);flex:.55}
+  .btn:disabled{opacity:.45;cursor:default}
+  .tip{width:100%;max-width:480px;padding:0 16px 20px;font-size:12.5px;line-height:1.9;color:#d5dce6;text-align:center}
+  .overlay{position:fixed;inset:0;background:rgba(10,16,30,.82);display:flex;align-items:center;justify-content:center;z-index:10;padding:20px}
+  .overlay.hidden{display:none}
+  .panel{background:linear-gradient(180deg,#fff8e7,#ffe9b8);color:#4a3220;border-radius:22px;padding:26px 22px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+  .panel h2{font-size:26px;margin-bottom:10px}
+  .panel p{font-size:14.5px;line-height:2;color:#6b4a2f}
+  .panel .big{font-size:19px;font-weight:800;color:#b7791f}
+  .panel .row{display:flex;gap:10px;margin-top:18px}
+  .panel button{flex:1;border:none;border-radius:14px;padding:14px;font-size:17px;font-weight:800;cursor:pointer;background:linear-gradient(180deg,#f6c453,#e67e22);color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .panel button.ghost{background:#fff;color:#b7791f;border:2px solid #e6c07a;box-shadow:none}
+  .stars{font-size:34px;letter-spacing:6px;margin:6px 0}
+  #banner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.8);background:rgba(0,0,0,.78);border:2px solid #ffd76a;border-radius:18px;padding:16px 26px;text-align:center;z-index:9;opacity:0;pointer-events:none;transition:.18s}
+  #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #bannerBig{font-size:26px;font-weight:900;color:#ffd76a}
+  #bannerSub{font-size:14px;color:#fff;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="back" href="../">← 回主页</a>
+  <h1>⛏️ 黄金矿工大作战</h1>
+  <button class="mute" id="btnMute" title="音效开关">🔊</button>
+</div>
+<div class="hud">
+  <div class="stat"><div class="k">关卡</div><div class="v" id="sbLevel">1 / 5</div></div>
+  <div class="stat"><div class="k">已挖 / 目标</div><div class="v" id="sbMoney">$0 / $650</div></div>
+  <div class="stat"><div class="k">剩余时间</div><div class="v" id="sbTime">60s</div></div>
+  <div class="stat"><div class="k">炸药</div><div class="v" id="sbBomb">💥×3</div></div>
+</div>
+<div class="barwrap">
+  <div class="barlabel"><span>本关进度</span><span id="sbPct">0%</span></div>
+  <div class="bar"><i id="barFill"></i></div>
+</div>
+<canvas id="cv" width="420" height="520"></canvas>
+<div class="controls">
+  <button class="btn" id="btnClaw" disabled>🪝 放爪子</button>
+  <button class="btn" id="btnBomb" disabled>💥 炸药</button>
+  <button class="btn" id="btnPause" disabled>⏸ 暂停</button>
+</div>
+<div class="tip">点画面 / 空格 /「放爪子」放出钩爪，抓住金子拉回来赚钱；石头又沉又不值钱，拉到一半可以点「炸药」炸掉它。<br>60 秒内挖够目标金额过关，共 5 关，钻石最值钱、藏得也最深。</div>
+
+<div id="banner"><div id="bannerBig"></div><div id="bannerSub"></div></div>
+
+<div class="overlay" id="ovStart">
+  <div class="panel">
+    <h2>⛏️ 黄金矿工大作战</h2>
+    <p>矿工老张的钩爪在头顶左右摇摆，<br>看准时机放爪，勾住地下的宝贝！</p>
+    <p class="big">🥇 金块 $100–$500　💎 钻石 $600<br>🪨 石头 $20（又沉又便宜）<br>💰 钱袋 $150–$400（随机）</p>
+    <p>60 秒挖够目标金额过关，共 5 关。<br>钩爪拉着石头时，点「炸药」可以炸掉它（每关 3 根）。</p>
+    <div class="row"><button id="btnStart">开始挖矿</button></div>
+    <p style="margin-top:10px;font-size:12px">操作：点画面 / 空格放爪 · D 键或点按钮用炸药 · P 键暂停</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="ovLevel">
+  <div class="panel">
+    <h2 id="lvTitle">🎉 过关啦！</h2>
+    <div class="stars" id="lvStars">★★★</div>
+    <p id="lvText"></p>
+    <div class="row"><button id="btnNext">下一关</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="ovOver">
+  <div class="panel">
+    <h2 id="ovTitle">⏰ 时间到！</h2>
+    <div class="stars" id="ovStars">★★☆</div>
+    <p id="ovText"></p>
+    <p style="margin-top:6px">🏆 最高纪录：<span id="ovBest">$0</span></p>
+    <div class="row">
+      <button id="btnAgain">再来一局</button>
+      <button class="ghost" id="btnHome">回主页</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var W = 420, H = 520;
+  var PIVOT = { x: 210, y: 66 };
+  var MIN_LEN = 26, MAX_LEN = 500;
+  var EXTEND_SPEED = 430, BASE_REEL = 250;
+  var SWING_SPEED = 1.5; // rad/s
+  var MAX_ANGLE = 1.15; // ~66°
+  var LEVEL_TIME = 60;
+
+  var LEVELS = [
+    { quota: 650,  goldS: 5, goldM: 3, goldL: 1, rock: 3, diamond: 1, bag: 1 },
+    { quota: 1100, goldS: 5, goldM: 3, goldL: 2, rock: 4, diamond: 2, bag: 1 },
+    { quota: 1600, goldS: 6, goldM: 4, goldL: 2, rock: 5, diamond: 2, bag: 2 },
+    { quota: 2100, goldS: 6, goldM: 4, goldL: 3, rock: 6, diamond: 3, bag: 2 },
+    { quota: 2700, goldS: 7, goldM: 5, goldL: 3, rock: 7, diamond: 3, bag: 2 }
+  ];
+
+  var BEST_KEY = 'gold-miner-best';
+  var G = {
+    state: 'ready', // ready | play | paused | levelEnd | over | win
+    level: 1, money: 0, totalScore: 0, timeLeft: LEVEL_TIME,
+    bombs: 3, items: [], angle: 0, angleDir: 1,
+    claw: 'swing', // swing | extend | retract
+    len: MIN_LEN, grabbed: null,
+    muted: false, paused: false, sparkleT: 0
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function getBest() { try { return parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { return 0; } }
+  function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+
+  // ---- audio ----
+  var AC = null;
+  function beep(freq, dur, type, vol) {
+    if (G.muted) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.12, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(); o.stop(AC.currentTime + dur);
+    } catch (e) {}
+  }
+  function sfx(name) {
+    if (name === 'grab') beep(520, 0.08, 'square', 0.08);
+    else if (name === 'coin') { beep(880, 0.09, 'sine', 0.14); setTimeout(function () { beep(1320, 0.12, 'sine', 0.14); }, 80); }
+    else if (name === 'boom') beep(120, 0.35, 'sawtooth', 0.18);
+    else if (name === 'win') { [523, 659, 784, 1047].forEach(function (f, i) { setTimeout(function () { beep(f, 0.16, 'triangle', 0.14); }, i * 110); }); }
+    else if (name === 'lose') { [400, 320, 240].forEach(function (f, i) { setTimeout(function () { beep(f, 0.2, 'triangle', 0.12); }, i * 140); }); }
+    else if (name === 'click') beep(660, 0.05, 'sine', 0.08);
+  }
+
+  // ---- level generation ----
+  function makeItem(kind, x, y) {
+    var base = { kind: kind, x: x, y: y, taken: false, phase: rand(0, 6.28) };
+    if (kind === 'goldS') { base.r = 15; base.value = 100; base.weight = 1; }
+    if (kind === 'goldM') { base.r = 21; base.value = 250; base.weight = 2; }
+    if (kind === 'goldL') { base.r = 29; base.value = 500; base.weight = 3.4; }
+    if (kind === 'rock') { base.r = Math.random() < 0.5 ? 17 : 25; base.value = 20; base.weight = base.r > 20 ? 3 : 2.2; }
+    if (kind === 'diamond') { base.r = 14; base.value = 600; base.weight = 1; }
+    if (kind === 'bag') { base.r = 18; base.value = 150 + Math.floor(Math.random() * 6) * 50; base.weight = 1.3; }
+    return base;
+  }
+  function placeOk(items, x, y, r) {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var dx = it.x - x, dy = it.y - y;
+      if (dx * dx + dy * dy < (it.r + r + 14) * (it.r + r + 14)) return false;
+    }
+    return true;
+  }
+  function genLevel(n) {
+    var cfg = LEVELS[n - 1];
+    var items = [];
+    function add(kind, yMin, yMax, tries) {
+      for (var t = 0; t < (tries || 60); t++) {
+        var r = kind === 'goldL' ? 29 : kind === 'goldM' ? 21 : kind === 'rock' ? 25 : 18;
+        var x = rand(34, W - 34), y = rand(yMin, yMax);
+        if (placeOk(items, x, y, r)) { items.push(makeItem(kind, x, y)); return; }
+      }
+    }
+    var i;
+    for (i = 0; i < cfg.diamond; i++) add('diamond', 400, 490); // 钻石藏最深
+    for (i = 0; i < cfg.goldL; i++) add('goldL', 300, 480);
+    for (i = 0; i < cfg.goldM; i++) add('goldM', 220, 470);
+    for (i = 0; i < cfg.bag; i++) add('bag', 260, 480);
+    for (i = 0; i < cfg.goldS; i++) add('goldS', 180, 420);
+    for (i = 0; i < cfg.rock; i++) add('rock', 200, 490);
+    return items;
+  }
+
+  function startLevel(n) {
+    G.level = n;
+    G.items = genLevel(n);
+    G.money = 0; G.timeLeft = LEVEL_TIME; G.bombs = 3;
+    G.angle = 0; G.angleDir = 1; G.claw = 'swing'; G.len = MIN_LEN; G.grabbed = null;
+    G.state = 'play'; G.paused = false;
+    $('ovStart').classList.add('hidden');
+    $('ovLevel').classList.add('hidden');
+    $('ovOver').classList.add('hidden');
+    $('btnClaw').disabled = false;
+    $('btnBomb').disabled = false;
+    $('btnPause').disabled = false;
+    $('btnPause').textContent = '⏸ 暂停';
+    updateHUD();
+  }
+  function startGame() { G.totalScore = 0; startLevel(1); }
+
+  function reelSpeed(item) { return BASE_REEL / (item ? item.weight : 1); }
+
+  function clawTip() {
+    return { x: PIVOT.x + Math.sin(G.angle) * G.len, y: PIVOT.y + Math.cos(G.angle) * G.len };
+  }
+  function releaseClaw() {
+    if (G.state !== 'play' || G.paused) return;
+    if (G.claw === 'swing') { G.claw = 'extend'; sfx('click'); }
+  }
+  function useBomb() {
+    if (G.state !== 'play' || G.paused) return;
+    if (G.claw !== 'retract' || !G.grabbed || G.bombs <= 0) return;
+    G.bombs--;
+    var it = G.grabbed;
+    it.taken = true; // 炸碎：不计分
+    G.grabbed = null;
+    sfx('boom');
+    showBanner('💥 炸掉啦！', it.kind === 'rock' ? '石头碎了，爪子轻了' : '宝贝炸没了，有点可惜');
+    updateHUD();
+  }
+  function collect(it) {
+    it.taken = true;
+    G.money += it.value;
+    G.totalScore += it.value;
+    sfx('coin');
+    var label = it.kind === 'goldS' || it.kind === 'goldM' || it.kind === 'goldL' ? '金块' :
+      it.kind === 'diamond' ? '钻石' : it.kind === 'bag' ? '钱袋' : '石头';
+    showBanner('+$' + it.value, '抓到' + label + '！');
+    if (G.money > getBest()) saveBest(G.totalScore);
+    updateHUD();
+  }
+  function endLevel() {
+    var cfg = LEVELS[G.level - 1];
+    if (G.money >= cfg.quota) {
+      if (G.level >= LEVELS.length) {
+        G.state = 'win';
+        sfx('win');
+        if (G.totalScore > getBest()) saveBest(G.totalScore);
+        $('ovTitle').textContent = '🏆 挖矿大王！';
+        $('ovStars').textContent = '★★★';
+        $('ovText').innerHTML = '5 关全部通关！<br>总收入 <b>$' + G.totalScore + '</b>，目标全达成。';
+        $('ovBest').textContent = '$' + getBest();
+        $('ovOver').classList.remove('hidden');
+        $('btnClaw').disabled = true; $('btnBomb').disabled = true;
+      } else {
+        G.state = 'levelEnd';
+        sfx('win');
+        var stars = G.money >= cfg.quota * 1.5 ? '★★★' : G.money >= cfg.quota * 1.2 ? '★★☆' : '★☆☆';
+        $('lvTitle').textContent = '🎉 第 ' + G.level + ' 关过关！';
+        $('lvStars').textContent = stars;
+        $('lvText').innerHTML = '挖到 <b>$' + G.money + '</b>，目标 $' + cfg.quota + ' 已达成！<br>总收入 $' + G.totalScore + '，下一关目标 $' + LEVELS[G.level].quota + '。';
+        $('ovLevel').classList.remove('hidden');
+        $('btnClaw').disabled = true; $('btnBomb').disabled = true;
+      }
+    } else {
+      G.state = 'over';
+      sfx('lose');
+      if (G.totalScore > getBest()) saveBest(G.totalScore);
+      $('ovTitle').textContent = '⏰ 时间到！';
+      $('ovStars').textContent = G.money >= cfg.quota * 0.7 ? '★★☆' : '★☆☆';
+      $('ovText').innerHTML = '第 ' + G.level + ' 关挖到 <b>$' + G.money + '</b>，还差 $' + (cfg.quota - G.money) + ' 才够目标 $' + cfg.quota + '。';
+      $('ovBest').textContent = '$' + getBest();
+      $('ovOver').classList.remove('hidden');
+      $('btnClaw').disabled = true; $('btnBomb').disabled = true;
+    }
+    $('btnPause').disabled = true;
+    updateHUD();
+  }
+
+  function update(dt) {
+    if (G.state !== 'play' || G.paused) return;
+    G.sparkleT += dt;
+    G.timeLeft -= dt;
+    if (G.timeLeft <= 0) { G.timeLeft = 0; updateHUD(); endLevel(); return; }
+    if (G.claw === 'swing') {
+      G.angle += G.angleDir * SWING_SPEED * dt;
+      if (G.angle > MAX_ANGLE) { G.angle = MAX_ANGLE; G.angleDir = -1; }
+      if (G.angle < -MAX_ANGLE) { G.angle = -MAX_ANGLE; G.angleDir = 1; }
+    } else if (G.claw === 'extend') {
+      G.len += EXTEND_SPEED * dt;
+      var tip = clawTip();
+      var hit = null;
+      for (var i = 0; i < G.items.length; i++) {
+        var it = G.items[i];
+        if (it.taken) continue;
+        var dx = tip.x - it.x, dy = tip.y - it.y;
+        if (dx * dx + dy * dy < (it.r + 8) * (it.r + 8)) { hit = it; break; }
+      }
+      if (hit) { G.grabbed = hit; G.claw = 'retract'; sfx('grab'); }
+      else if (G.len >= MAX_LEN || tip.y >= H - 8) { G.claw = 'retract'; }
+    } else if (G.claw === 'retract') {
+      G.len -= reelSpeed(G.grabbed) * dt;
+      if (G.len <= MIN_LEN) {
+        G.len = MIN_LEN;
+        if (G.grabbed) { var g = G.grabbed; G.grabbed = null; collect(g); }
+        G.claw = 'swing';
+      }
+    }
+    updateHUD();
+  }
+
+  // ---- HUD ----
+  function updateHUD() {
+    var cfg = LEVELS[G.level - 1];
+    $('sbLevel').textContent = G.level + ' / ' + LEVELS.length;
+    $('sbMoney').textContent = '$' + G.money + ' / $' + cfg.quota;
+    var t = Math.max(0, Math.ceil(G.timeLeft));
+    var timeEl = $('sbTime');
+    timeEl.textContent = t + 's';
+    timeEl.classList.toggle('warn', t <= 10 && G.state === 'play');
+    $('sbBomb').textContent = '💥×' + G.bombs;
+    var pct = Math.min(100, Math.round(G.money / cfg.quota * 100));
+    $('barFill').style.width = pct + '%';
+    $('sbPct').textContent = pct + '%';
+  }
+
+  var bannerTimer = null;
+  function showBanner(big, sub) {
+    $('bannerBig').textContent = big;
+    $('bannerSub').textContent = sub || '';
+    $('banner').classList.add('show');
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { $('banner').classList.remove('show'); }, 1100);
+  }
+
+  // ---- drawing ----
+  function drawNugget(x, y, r, seed) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    var pts = 7;
+    for (var i = 0; i <= pts; i++) {
+      var a = i / pts * Math.PI * 2;
+      var rr = r * (0.82 + 0.18 * Math.sin(a * 3 + seed));
+      var px = Math.cos(a) * rr, py = Math.sin(a) * rr * 0.78;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    var g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r * 1.1);
+    g.addColorStop(0, '#ffe98a'); g.addColorStop(0.55, '#f6c453'); g.addColorStop(1, '#b7791f');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#8a5a10'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath(); ctx.ellipse(-r * 0.32, -r * 0.38, r * 0.22, r * 0.12, -0.5, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+  function drawRock(x, y, r, seed) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath();
+    var pts = 8;
+    for (var i = 0; i <= pts; i++) {
+      var a = i / pts * Math.PI * 2;
+      var rr = r * (0.85 + 0.15 * Math.sin(a * 2 + seed * 2));
+      var px = Math.cos(a) * rr, py = Math.sin(a) * rr * 0.85;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    var g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 1.1);
+    g.addColorStop(0, '#b2bec3'); g.addColorStop(1, '#636e72');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#2d3436'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath(); ctx.ellipse(r * 0.2, r * 0.25, r * 0.3, r * 0.16, 0.4, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+  function drawDiamond(x, y, r, t) {
+    ctx.save(); ctx.translate(x, y);
+    var tw = 0.75 + 0.25 * Math.sin(t * 3);
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * tw, -r * 0.2); ctx.lineTo(r * 0.7, r * 0.8);
+    ctx.lineTo(-r * 0.7, r * 0.8); ctx.lineTo(-r * tw, -r * 0.2); ctx.closePath();
+    var g = ctx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, '#dff9fb'); g.addColorStop(0.5, '#7ed6df'); g.addColorStop(1, '#22a6b3');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-r * tw, -r * 0.2); ctx.lineTo(r * tw, -r * 0.2); ctx.moveTo(0, -r); ctx.lineTo(0, r * 0.8); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.4, 2.5, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+  function drawBag(x, y, r) {
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = '#a9803e';
+    ctx.beginPath(); ctx.moveTo(-6, -r * 0.55); ctx.lineTo(6, -r * 0.55); ctx.lineTo(3, -r * 0.95); ctx.lineTo(-3, -r * 0.95); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 0.95, r * 0.8, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#8a5a10';
+    ctx.fillRect(-7, -r * 0.62, 14, 4);
+    ctx.fillStyle = '#ffd76a';
+    ctx.font = 'bold ' + Math.round(r * 0.95) + 'px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, r * 0.18);
+    ctx.restore();
+  }
+  function drawItem(it) {
+    if (it.taken) return;
+    if (it.kind === 'goldS' || it.kind === 'goldM' || it.kind === 'goldL') drawNugget(it.x, it.y, it.r, it.phase);
+    else if (it.kind === 'rock') drawRock(it.x, it.y, it.r, it.phase);
+    else if (it.kind === 'diamond') drawDiamond(it.x, it.y, it.r, G.sparkleT + it.phase);
+    else if (it.kind === 'bag') drawBag(it.x, it.y, it.r);
+    // 闪光
+    if (it.kind !== 'rock' && Math.sin(G.sparkleT * 2 + it.phase) > 0.86) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(it.x + it.r * 0.5, it.y - it.r * 0.5, 3, 0, 6.29); ctx.fill();
+    }
+  }
+  function drawMiner() {
+    ctx.save();
+    ctx.translate(PIVOT.x, 8);
+    // 身体
+    ctx.fillStyle = '#e17055';
+    ctx.beginPath(); ctx.roundRect(-20, 26, 40, 30, 8); ctx.fill();
+    ctx.fillStyle = '#2d3436';
+    ctx.fillRect(-20, 48, 40, 6);
+    // 头
+    ctx.fillStyle = '#f5c99b';
+    ctx.beginPath(); ctx.arc(0, 14, 15, 0, 6.29); ctx.fill();
+    // 胡子
+    ctx.fillStyle = '#6b4a2f';
+    ctx.beginPath(); ctx.ellipse(0, 24, 9, 6, 0, 0, 6.29); ctx.fill();
+    // 眼睛
+    ctx.fillStyle = '#2d3436';
+    ctx.beginPath(); ctx.arc(-5, 12, 2, 0, 6.29); ctx.arc(5, 12, 2, 0, 6.29); ctx.fill();
+    // 安全帽
+    ctx.fillStyle = '#fdcb6e';
+    ctx.beginPath(); ctx.arc(0, 10, 15, Math.PI, 0); ctx.fill();
+    ctx.fillRect(-17, 8, 34, 4);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 2, 4, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#ffe98a';
+    ctx.beginPath(); ctx.arc(0, 2, 2, 0, 6.29); ctx.fill();
+    // 胳膊指向钩爪方向
+    ctx.strokeStyle = '#e17055'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 34);
+    ctx.lineTo(Math.sin(G.angle) * 22, 34 + Math.cos(G.angle) * 16); ctx.stroke();
+    ctx.restore();
+  }
+  function draw() {
+    // 天空 + 地面
+    var sky = ctx.createLinearGradient(0, 0, 0, 150);
+    sky.addColorStop(0, '#7ec8f7'); sky.addColorStop(1, '#cfeefb');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 150);
+    // 云
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.ellipse(70, 40, 34, 14, 0, 0, 6.29); ctx.ellipse(96, 48, 26, 11, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(330, 70, 40, 15, 0, 0, 6.29); ctx.ellipse(360, 78, 28, 11, 0, 0, 6.29); ctx.fill();
+    // 太阳
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath(); ctx.arc(368, 34, 22, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(255,215,106,.35)';
+    ctx.beginPath(); ctx.arc(368, 34, 30, 0, 6.29); ctx.fill();
+    // 地面
+    var dirt = ctx.createLinearGradient(0, 150, 0, H);
+    dirt.addColorStop(0, '#8a5a33'); dirt.addColorStop(0.25, '#6b4423'); dirt.addColorStop(1, '#4a2f1a');
+    ctx.fillStyle = dirt; ctx.fillRect(0, 150, W, H - 150);
+    // 草皮
+    ctx.fillStyle = '#55a630';
+    ctx.fillRect(0, 148, W, 14);
+    ctx.fillStyle = '#3f8f28';
+    for (var gx = 8; gx < W; gx += 26) {
+      ctx.beginPath(); ctx.moveTo(gx, 162); ctx.lineTo(gx + 5, 150); ctx.lineTo(gx + 10, 162); ctx.fill();
+    }
+    // 土层纹理
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    for (var sx = 0; sx < 14; sx++) {
+      ctx.beginPath(); ctx.ellipse((sx * 97) % W, 200 + ((sx * 53) % 300), 26, 7, 0, 0, 6.29); ctx.fill();
+    }
+    // 物品
+    for (var j = 0; j < G.items.length; j++) drawItem(G.items[j]);
+    // 矿工
+    drawMiner();
+    // 绳子 + 钩爪
+    var tip = clawTip();
+    ctx.strokeStyle = '#dfe6e9'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(PIVOT.x, PIVOT.y + 4); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+    // 抓到的物品跟爪子走
+    if (G.grabbed) {
+      var g = G.grabbed;
+      var gy = tip.y + g.r * 0.9;
+      if (g.kind === 'goldS' || g.kind === 'goldM' || g.kind === 'goldL') drawNugget(tip.x, gy, g.r, g.phase);
+      else if (g.kind === 'rock') drawRock(tip.x, gy, g.r, g.phase);
+      else if (g.kind === 'diamond') drawDiamond(tip.x, gy, g.r, G.sparkleT + g.phase);
+      else if (g.kind === 'bag') drawBag(tip.x, gy, g.r);
+    }
+    // 爪子
+    ctx.save();
+    ctx.translate(tip.x, tip.y);
+    ctx.rotate(G.angle);
+    ctx.strokeStyle = '#636e72'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-9, 12); ctx.quadraticCurveTo(-9, 18, -3, 18); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(9, 12); ctx.quadraticCurveTo(9, 18, 3, 18); ctx.stroke();
+    ctx.fillStyle = '#b2bec3';
+    ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.29); ctx.fill();
+    ctx.restore();
+    // 暂停遮罩字
+    if (G.paused && G.state === 'play') {
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText('已暂停', W / 2, H / 2);
+    }
+  }
+
+  // ---- loop ----
+  var last = 0;
+  function frame(ts) {
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+    last = ts;
+    if (G.state === 'play' || G.state === 'levelEnd' || G.state === 'over' || G.state === 'win') {
+      update(dt);
+      draw();
+    } else {
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- wiring ----
+  $('btnStart').addEventListener('click', function () { sfx('click'); startGame(); });
+  $('btnNext').addEventListener('click', function () { sfx('click'); startLevel(G.level + 1); });
+  $('btnAgain').addEventListener('click', function () { sfx('click'); startGame(); });
+  $('btnHome').addEventListener('click', function () { window.location.href = '../'; });
+  $('btnClaw').addEventListener('click', releaseClaw);
+  $('btnBomb').addEventListener('click', useBomb);
+  $('btnPause').addEventListener('click', togglePause);
+  $('btnMute').addEventListener('click', function () {
+    G.muted = !G.muted;
+    $('btnMute').textContent = G.muted ? '🔇' : '🔊';
+  });
+  cv.addEventListener('pointerdown', function (e) { e.preventDefault(); releaseClaw(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === ' ') { e.preventDefault(); if (G.state === 'ready') startGame(); else if (G.state === 'over' || G.state === 'win') startGame(); else releaseClaw(); }
+    else if (e.key === 'd' || e.key === 'D') useBomb();
+    else if (e.key === 'p' || e.key === 'P') togglePause();
+    else if (e.key === 'Enter' && G.state === 'levelEnd') startLevel(G.level + 1);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && G.state === 'play' && !G.paused) togglePause();
+  });
+  function togglePause() {
+    if (G.state !== 'play') return;
+    G.paused = !G.paused;
+    $('btnPause').textContent = G.paused ? '▶ 继续' : '⏸ 暂停';
+  }
+
+  updateHUD();
+  draw();
+  requestAnimationFrame(frame);
+
+  // test hook
+  window.__run = {
+    G: G, LEVELS: LEVELS, LEVEL_TIME: LEVEL_TIME, PIVOT: PIVOT, MIN_LEN: MIN_LEN, MAX_LEN: MAX_LEN,
+    update: function (dt) { update(dt === undefined ? 0.016 : dt); },
+    draw: draw, startGame: startGame, startLevel: startLevel, releaseClaw: releaseClaw,
+    useBomb: useBomb, genLevel: genLevel, makeItem: makeItem, collect: collect,
+    endLevel: endLevel, clawTip: clawTip, reelSpeed: reelSpeed, getBest: getBest, showBanner: showBanner
+  };
+})();
+</script>
+</body>
+</html>
