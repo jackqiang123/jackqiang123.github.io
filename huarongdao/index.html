@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>华容道大作战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#2b1a12 0%,#4a2c17 45%,#1f130c 100%);min-height:100vh;color:#f5e9d0;display:flex;flex-direction:column;align-items:center}
+  .top{width:100%;max-width:480px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between}
+  .top a{color:#ffd98a;text-decoration:none;font-size:15px;font-weight:700}
+  .top .snd{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+  h1{font-size:24px;letter-spacing:2px;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .sub{text-align:center;color:#d8b98a;font-size:13px;margin:4px 0 10px}
+  .wrap{width:100%;max-width:480px;padding:0 14px 30px}
+  .hud{display:flex;gap:8px;justify-content:space-between;margin:8px 0}
+  .hud .box{flex:1;background:rgba(0,0,0,.32);border:1px solid rgba(255,217,138,.25);border-radius:12px;padding:8px 4px;text-align:center}
+  .hud .box b{display:block;font-size:19px;color:#ffe9b0}
+  .hud .box span{font-size:11px;color:#d8b98a}
+  .levels{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0 12px}
+  .levels button{border:1px solid rgba(255,217,138,.4);background:rgba(0,0,0,.3);color:#ffe9b0;border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer}
+  .levels button.on{background:#c0392b;border-color:#e74c3c;color:#fff;font-weight:700}
+  .levels button .st{color:#ffd700;font-size:11px}
+  .board-wrap{position:relative;width:min(92vw,420px);margin:0 auto}
+  .board{position:relative;width:100%;aspect-ratio:4/5;background:linear-gradient(160deg,#8a5a2b,#6b4423);border:6px solid #4a2c17;border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,220,150,.25);touch-action:none;overflow:hidden}
+  .cell{position:absolute;border:1px solid rgba(0,0,0,.14);background:rgba(255,235,190,.07)}
+  .gate{position:absolute;left:25%;width:50%;bottom:-4px;height:10px;background:linear-gradient(90deg,#f1c40f,#e67e22,#f1c40f);border-radius:0 0 8px 8px;z-index:5}
+  .gate-label{text-align:center;font-size:12px;color:#ffd98a;margin-top:8px;letter-spacing:4px}
+  .piece{position:absolute;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:left .16s ease,top .16s ease,box-shadow .16s;box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.22);border:2px solid rgba(0,0,0,.25);z-index:3}
+  .piece .nm{font-weight:900;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .piece .rl{font-size:10px;opacity:.85;margin-top:2px}
+  .piece.sel{box-shadow:0 0 0 3px #ffd700,0 0 18px #ffd700,0 4px 10px rgba(0,0,0,.45);transform:scale(1.03);z-index:6}
+  .piece.hint-pulse{animation:pulse .5s ease-in-out 3}
+  @keyframes pulse{50%{box-shadow:0 0 0 4px #2ecc71,0 0 22px #2ecc71}}
+  .p-cao{background:linear-gradient(160deg,#e74c3c,#a93226);color:#fff}
+  .p-cao .nm{font-size:30px}
+  .p-gen{background:linear-gradient(160deg,#2980b9,#1a5276);color:#fff}
+  .p-gen .nm{font-size:22px}
+  .p-guanyu{background:linear-gradient(160deg,#27ae60,#1e8449);color:#fff}
+  .p-guanyu .nm{font-size:22px}
+  .p-bing{background:linear-gradient(160deg,#d9a05b,#a9713a);color:#fff8ec}
+  .p-bing .nm{font-size:22px}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:6px;justify-content:center;margin:16px auto 0}
+  .pad button{font-size:24px;border-radius:12px;border:1px solid rgba(255,217,138,.4);background:rgba(0,0,0,.35);color:#ffe9b0;cursor:pointer}
+  .pad button:active{background:rgba(255,217,138,.35)}
+  .pad .up{grid-column:2;grid-row:1}
+  .pad .lf{grid-column:1;grid-row:2}
+  .pad .dn{grid-column:2;grid-row:2}
+  .pad .rt{grid-column:3;grid-row:2}
+  .actions{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+  .actions button{border:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:700;cursor:pointer;background:#f39c12;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+  .actions button.ghost{background:rgba(255,255,255,.16);color:#ffe9b0;border:1px solid rgba(255,217,138,.4)}
+  .actions button:disabled{opacity:.45}
+  .tip{text-align:center;min-height:22px;font-size:13px;color:#ffd98a;margin-top:12px;line-height:1.6}
+  .rules{background:rgba(0,0,0,.28);border:1px solid rgba(255,217,138,.22);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.9;color:#ecd9b0;margin-top:14px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .overlay.show{display:flex}
+  .card{background:linear-gradient(180deg,#fff8e7,#ffe9b0);color:#4a2c17;border-radius:18px;padding:26px 22px;max-width:360px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+  .card h2{font-size:26px;margin-bottom:6px}
+  .card .stars{font-size:34px;color:#f39c12;letter-spacing:4px;margin:6px 0}
+  .card p{font-size:15px;line-height:2}
+  .card .btns{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+  .card .btns button{border:none;border-radius:999px;padding:11px 18px;font-size:15px;font-weight:700;cursor:pointer;background:#c0392b;color:#fff}
+  .card .btns button.ghost{background:#fff;border:1px solid #c0392b;color:#c0392b}
+</style>
+</head>
+<body>
+<div class="top"><a href="../">← 回主页</a><button class="snd" id="sndBtn">🔊 音效开</button></div>
+<h1>🏯 华容道大作战</h1>
+<p class="sub">挪动武将，给曹操让出一条生路，从下方城门逃出！</p>
+<div class="wrap">
+  <div class="hud">
+    <div class="box"><b id="lvName">横刀立马</b><span>第 <span id="lvNo">1</span> / 6 关</span></div>
+    <div class="box"><b id="moves">0</b><span>步数</span></div>
+    <div class="box"><b id="timer">00:00</b><span>用时</span></div>
+    <div class="box"><b id="best">—</b><span>本关最少步</span></div>
+  </div>
+  <div class="levels" id="levelBar"></div>
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="gate"></div>
+  </div>
+  <div class="gate-label">▼ 城 门 · 曹操从这里逃出 ▼</div>
+  <div class="pad">
+    <button class="up" id="btnUp" aria-label="上">▲</button>
+    <button class="lf" id="btnLeft" aria-label="左">◀</button>
+    <button class="dn" id="btnDown" aria-label="下">▼</button>
+    <button class="rt" id="btnRight" aria-label="右">▶</button>
+  </div>
+  <div class="actions">
+    <button id="undoBtn">↩ 悔一步</button>
+    <button id="hintBtn">💡 提示（<span id="hintLeft">5</span>）</button>
+    <button class="ghost" id="restartBtn">🔄 重开本关</button>
+  </div>
+  <div class="tip" id="tip">点一个武将选中，再点方向键、滑动它，或点旁边的空格移动</div>
+  <div class="rules">📜 玩法：棋盘 4×5，曹操（红色大块）要从底部城门逃出。<b>点武将选中</b>后用方向键 / 滑动 / 点空格移动，每步只能挪一格；小兵一次挪一格，武将不能穿过别人。6 关由易到难，步数越少星级越高（参考步数见结算）。支持键盘方向键 / WASD。</div>
+</div>
+<div class="overlay" id="winOverlay">
+  <div class="card">
+    <h2>🎉 曹操逃出去了！</h2>
+    <div class="stars" id="winStars">★★★</div>
+    <p id="winInfo"></p>
+    <div class="btns">
+      <button id="nextBtn">下一关 →</button>
+      <button class="ghost" id="replayBtn">再玩一次</button>
+      <button class="ghost" id="closeBtn">选关</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ===== 数据：6 关（第 1 关为经典「横刀立马」；其余由经典开局经合法打乱生成，必有解） ===== */
+var LEVELS = [{"name":"横刀立马","par":81,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":2},{"id":"huangzhong","x":3,"y":2},{"id":"guanyu","x":1,"y":2},{"id":"bing1","x":1,"y":3},{"id":"bing2","x":2,"y":3},{"id":"bing3","x":0,"y":4},{"id":"bing4","x":3,"y":4}]},{"name":"初试锋芒","par":12,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":3},{"id":"huangzhong","x":3,"y":3},{"id":"guanyu","x":1,"y":2},{"id":"bing1","x":1,"y":3},{"id":"bing2","x":2,"y":3},{"id":"bing3","x":1,"y":4},{"id":"bing4","x":2,"y":4}]},{"name":"渐入佳境","par":25,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":2},{"id":"huangzhong","x":3,"y":2},{"id":"guanyu","x":1,"y":3},{"id":"bing1","x":1,"y":4},{"id":"bing2","x":2,"y":4},{"id":"bing3","x":0,"y":4},{"id":"bing4","x":3,"y":4}]},{"name":"峰回路转","par":40,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":3},{"id":"huangzhong","x":3,"y":2},{"id":"guanyu","x":1,"y":2},{"id":"bing1","x":1,"y":4},{"id":"bing2","x":2,"y":3},{"id":"bing3","x":2,"y":4},{"id":"bing4","x":3,"y":4}]},{"name":"步步为营","par":60,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":2},{"id":"huangzhong","x":3,"y":2},{"id":"guanyu","x":1,"y":2},{"id":"bing1","x":0,"y":4},{"id":"bing2","x":2,"y":3},{"id":"bing3","x":1,"y":3},{"id":"bing4","x":1,"y":4}]},{"name":"登峰造极","par":90,"pieces":[{"id":"cao","x":1,"y":0},{"id":"zhangfei","x":0,"y":0},{"id":"zhaoyun","x":3,"y":0},{"id":"machao","x":0,"y":3},{"id":"huangzhong","x":3,"y":2},{"id":"guanyu","x":1,"y":2},{"id":"bing1","x":0,"y":2},{"id":"bing2","x":3,"y":4},{"id":"bing3","x":1,"y":4},{"id":"bing4","x":2,"y":3}]}];
+var META = {
+  cao:        { name: '曹操', role: '丞相', w: 2, h: 2, cls: 'p-cao' },
+  zhangfei:   { name: '张飞', role: '猛将', w: 1, h: 2, cls: 'p-gen' },
+  zhaoyun:    { name: '赵云', role: '猛将', w: 1, h: 2, cls: 'p-gen' },
+  machao:     { name: '马超', role: '猛将', w: 1, h: 2, cls: 'p-gen' },
+  huangzhong: { name: '黄忠', role: '猛将', w: 1, h: 2, cls: 'p-gen' },
+  guanyu:     { name: '关羽', role: '武圣', w: 2, h: 1, cls: 'p-guanyu' },
+  bing1: { name: '兵', role: '小卒', w: 1, h: 1, cls: 'p-bing' },
+  bing2: { name: '兵', role: '小卒', w: 1, h: 1, cls: 'p-bing' },
+  bing3: { name: '兵', role: '小卒', w: 1, h: 1, cls: 'p-bing' },
+  bing4: { name: '兵', role: '小卒', w: 1, h: 1, cls: 'p-bing' }
+};
+var COLS = 4, ROWS = 5;
+var boardEl = document.getElementById('board');
+var tipEl = document.getElementById('tip');
+var state = { level: 0, pieces: [], moves: 0, seconds: 0, timerId: null, started: false, won: false, hints: 5, selected: null, undoStack: [], sound: true };
+var drag = null;
+
+function clonePieces(src) { return src.map(function (p) { return { id: p.id, x: p.x, y: p.y }; }); }
+function meta(id) { return META[id]; }
+function pieceById(id) { for (var i = 0; i < state.pieces.length; i++) if (state.pieces[i].id === id) return state.pieces[i]; return null; }
+function cao() { return pieceById('cao'); }
+function occupiedGrid() {
+  var g = [];
+  for (var r = 0; r < ROWS; r++) { g.push([null, null, null, null]); }
+  state.pieces.forEach(function (p) {
+    var m = meta(p.id);
+    for (var dy = 0; dy < m.h; dy++) for (var dx = 0; dx < m.w; dx++) g[p.y + dy][p.x + dx] = p.id;
+  });
+  return g;
+}
+function canMove(p, dx, dy) {
+  var m = meta(p.id), g = occupiedGrid();
+  for (var y = 0; y < m.h; y++) for (var x = 0; x < m.w; x++) {
+    var nx = p.x + x + dx, ny = p.y + y + dy;
+    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return false;
+    var occ = g[ny][nx];
+    if (occ && occ !== p.id) return false;
+  }
+  return true;
+}
+function legalDirs(p) {
+  var out = [];
+  if (canMove(p, 0, -1)) out.push([0, -1]);
+  if (canMove(p, 0, 1)) out.push([0, 1]);
+  if (canMove(p, -1, 0)) out.push([-1, 0]);
+  if (canMove(p, 1, 0)) out.push([1, 0]);
+  return out;
+}
+function isWin() { var c = cao(); return c.x === 1 && c.y === 3; }
+function fmtTime(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r; }
+
+/* ===== 音效 ===== */
+var audioCtx = null;
+function beep(freq, dur, type) {
+  if (!state.sound) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+
+/* ===== 渲染 ===== */
+function render() {
+  boardEl.querySelectorAll('.cell').forEach(function (el) { el.remove(); });
+  for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.style.left = (c * 25) + '%'; cell.style.top = (r * 20) + '%';
+    cell.style.width = '25%'; cell.style.height = '20%';
+    boardEl.appendChild(cell);
+  }
+  boardEl.querySelectorAll('.piece').forEach(function (el) { el.remove(); });
+  state.pieces.forEach(function (p) {
+    var m = meta(p.id);
+    var el = document.createElement('div');
+    el.className = 'piece ' + m.cls;
+    el.dataset.id = p.id;
+    el.style.left = (p.x * 25 + 0.6) + '%';
+    el.style.top = (p.y * 20 + 0.5) + '%';
+    el.style.width = 'calc(' + (m.w * 25) + '% - 4px)';
+    el.style.height = 'calc(' + (m.h * 20) + '% - 4px)';
+    if (state.selected === p.id) el.classList.add('sel');
+    el.innerHTML = '<div class="nm">' + m.name + '</div>' + (m.role ? '<div class="rl">' + m.role + '</div>' : '');
+    boardEl.appendChild(el);
+  });
+  document.getElementById('moves').textContent = state.moves;
+  document.getElementById('timer').textContent = fmtTime(state.seconds);
+  document.getElementById('hintLeft').textContent = state.hints;
+  document.getElementById('undoBtn').disabled = state.undoStack.length === 0;
+  document.getElementById('hintBtn').disabled = state.hints <= 0 || state.won;
+  document.getElementById('lvName').textContent = LEVELS[state.level].name;
+  document.getElementById('lvNo').textContent = state.level + 1;
+  document.getElementById('best').textContent = getBest(state.level) || '—';
+  renderLevelBar();
+}
+function renderLevelBar() {
+  var bar = document.getElementById('levelBar');
+  bar.innerHTML = '';
+  LEVELS.forEach(function (lv, i) {
+    var b = document.createElement('button');
+    var st = getStars(i);
+    b.innerHTML = (i + 1) + ' ' + lv.name + (st ? ' <span class="st">' + '★'.repeat(st) + '</span>' : '');
+    if (i === state.level) b.className = 'on';
+    b.addEventListener('click', function () { loadLevel(i); });
+    bar.appendChild(b);
+  });
+}
+
+/* ===== 纪录 ===== */
+function storeKey() { return 'huarongdao-best-v1'; }
+function getBest(lv) {
+  try { var d = JSON.parse(localStorage.getItem(storeKey()) || '{}'); return d[lv] && d[lv].moves ? d[lv].moves : 0; } catch (e) { return 0; }
+}
+function getStars(lv) {
+  try { var d = JSON.parse(localStorage.getItem(storeKey()) || '{}'); return (d[lv] && d[lv].stars) || 0; } catch (e) { return 0; }
+}
+function saveBest(lv, moves, stars) {
+  try {
+    var d = JSON.parse(localStorage.getItem(storeKey()) || '{}');
+    var old = d[lv] || {};
+    d[lv] = { moves: old.moves ? Math.min(old.moves, moves) : moves, stars: Math.max(old.stars || 0, stars) };
+    localStorage.setItem(storeKey(), JSON.stringify(d));
+  } catch (e) {}
+}
+
+/* ===== 关卡流程 ===== */
+function loadLevel(i) {
+  state.level = i;
+  state.pieces = clonePieces(LEVELS[i].pieces);
+  state.moves = 0; state.seconds = 0; state.won = false; state.hints = 5;
+  state.selected = null; state.undoStack = [];
+  stopTimer(); state.started = false;
+  document.getElementById('winOverlay').classList.remove('show');
+  tipEl.textContent = '第 ' + (i + 1) + ' 关「' + LEVELS[i].name + '」：把曹操挪到下方城门';
+  render();
+}
+function stopTimer() { if (state.timerId) { clearInterval(state.timerId); state.timerId = null; } }
+function startTimer() {
+  if (state.started) return;
+  state.started = true;
+  state.timerId = setInterval(function () { state.seconds++; document.getElementById('timer').textContent = fmtTime(state.seconds); }, 1000);
+}
+function doMove(p, dx, dy) {
+  if (state.won) return false;
+  if (!canMove(p, dx, dy)) return false;
+  state.undoStack.push({ id: p.id, x: p.x, y: p.y });
+  if (state.undoStack.length > 200) state.undoStack.shift();
+  p.x += dx; p.y += dy;
+  state.moves++;
+  startTimer();
+  beep(520, 0.08, 'triangle');
+  render();
+  if (isWin()) onWin();
+  return true;
+}
+function undo() {
+  if (!state.undoStack.length || state.won) return;
+  var last = state.undoStack.pop();
+  var p = pieceById(last.id);
+  p.x = last.x; p.y = last.y;
+  state.moves = Math.max(0, state.moves - 1);
+  state.selected = last.id;
+  beep(320, 0.08, 'triangle');
+  tipEl.textContent = '已悔一步';
+  render();
+}
+function onWin() {
+  state.won = true;
+  stopTimer();
+  beep(660, 0.15, 'sine'); setTimeout(function () { beep(880, 0.2, 'sine'); }, 150); setTimeout(function () { beep(1040, 0.3, 'sine'); }, 300);
+  var par = LEVELS[state.level].par;
+  var stars = state.moves <= par ? 3 : (state.moves <= par + 20 ? 2 : 1);
+  saveBest(state.level, state.moves, stars);
+  document.getElementById('winStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  var best = getBest(state.level);
+  document.getElementById('winInfo').innerHTML =
+    '第 ' + (state.level + 1) + ' 关「' + LEVELS[state.level].name + '」通关！<br>' +
+    '用时 ' + fmtTime(state.seconds) + ' · 步数 ' + state.moves + '（参考 ' + par + ' 步）<br>' +
+    '本关最少步纪录：' + best + ' 步' +
+    (state.level < LEVELS.length - 1 ? '' : '<br>🎖️ 全部 6 关已通关，华容道大师！');
+  document.getElementById('nextBtn').style.display = state.level < LEVELS.length - 1 ? '' : 'none';
+  document.getElementById('winOverlay').classList.add('show');
+  render();
+}
+function hint() {
+  if (state.hints <= 0 || state.won) return;
+  state.hints--;
+  var c = cao();
+  var tip = '', target = null, dirName = '';
+  if (canMove(c, 0, 1)) { target = c; dirName = '下'; tip = '曹操正下方已经空了，直接往下挪！'; }
+  else {
+    // 找出堵住曹操去路的棋子（曹操正下方两格城门通道上的棋子）
+    var g = occupiedGrid();
+    var blockers = [];
+    for (var y = c.y + c.h; y < ROWS; y++) for (var x = 1; x <= 2; x++) if (g[y][x]) blockers.push(g[y][x]);
+    var done = false;
+    for (var i = 0; i < blockers.length && !done; i++) {
+      var bp = pieceById(blockers[i]);
+      var dirs = legalDirs(bp);
+      // 优先往左右挪（离开城门通道），其次上下
+      dirs.sort(function (a, b) { return (a[0] !== 0 ? 0 : 1) - (b[0] !== 0 ? 0 : 1); });
+      if (dirs.length) {
+        target = bp; done = true;
+        var d = dirs[0];
+        dirName = d[1] === -1 ? '上' : d[1] === 1 ? '下' : d[0] === -1 ? '左' : '右';
+        tip = '先把「' + meta(bp.id).name + '」往' + dirName + '挪，给曹操让路';
+      }
+    }
+    if (!done) { tip = '曹操被卡住了，试试先挪开它周围的武将'; target = c; }
+  }
+  if (target) {
+    state.selected = target.id;
+    render();
+    var el = boardEl.querySelector('.piece[data-id="' + target.id + '"]');
+    if (el) { el.classList.add('hint-pulse'); setTimeout(function () { el.classList.remove('hint-pulse'); }, 1600); }
+  }
+  tipEl.textContent = '💡 ' + tip + '（还剩 ' + state.hints + ' 次提示）';
+  beep(740, 0.1, 'sine');
+}
+
+/* ===== 操作：点选 / 方向键 / 滑动拖动 / 点空格 ===== */
+function selectPiece(id) {
+  if (state.won) return;
+  state.selected = id;
+  render();
+  var m = meta(id);
+  tipEl.textContent = '已选中「' + m.name + '」，用方向键、滑动或点空格移动它';
+  beep(440, 0.05, 'triangle');
+}
+function moveSelected(dx, dy) {
+  if (!state.selected) { tipEl.textContent = '先点一个武将选中它'; return; }
+  var p = pieceById(state.selected);
+  if (!doMove(p, dx, dy)) {
+    tipEl.textContent = '「' + meta(p.id).name + '」往这边走不通，换个方向';
+    beep(180, 0.1, 'square');
+  } else {
+    tipEl.textContent = '「' + meta(p.id).name + '」移动了一格';
+  }
+}
+boardEl.addEventListener('pointerdown', function (e) {
+  var t = e.target.closest('.piece');
+  if (t) {
+    drag = { id: t.dataset.id, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, moved: false };
+    selectPiece(t.dataset.id);
+  } else {
+    drag = { id: null, x0: e.clientX, y0: e.clientY, ax: e.clientX, ay: e.clientY, moved: false, cell: cellFromEvent(e) };
+  }
+  e.preventDefault();
+});
+boardEl.addEventListener('pointermove', function (e) {
+  if (!drag || !drag.id) return;
+  var rect = boardEl.getBoundingClientRect();
+  var cellW = rect.width / COLS, cellH = rect.height / ROWS;
+  var dx = e.clientX - drag.ax, dy = e.clientY - drag.ay;
+  var p = pieceById(drag.id);
+  if (Math.abs(dx) >= cellW * 0.55 || Math.abs(dy) >= cellH * 0.55) {
+    var mx = 0, my = 0;
+    if (Math.abs(dx) > Math.abs(dy)) mx = dx > 0 ? 1 : -1; else my = dy > 0 ? 1 : -1;
+    if (doMove(p, mx, my)) { drag.moved = true; drag.ax = e.clientX; drag.ay = e.clientY; }
+    else { drag.ax = e.clientX; drag.ay = e.clientY; }
+  }
+});
+boardEl.addEventListener('pointerup', function (e) {
+  if (!drag) return;
+  if (!drag.id && drag.cell) {
+    // 点空格：若选中棋子能挪进该格，就挪过去
+    if (state.selected) {
+      var p = pieceById(state.selected);
+      var dx = drag.cell.x - p.x, dy = drag.cell.y - p.y;
+      var m = meta(p.id);
+      var moved = false;
+      if (dy === -1 && dx >= 0 && dx < m.w) moved = doMove(p, 0, -1);
+      else if (dy === m.h && dx >= 0 && dx < m.w) moved = doMove(p, 0, 1);
+      else if (dx === -1 && dy >= 0 && dy < m.h) moved = doMove(p, -1, 0);
+      else if (dx === m.w && dy >= 0 && dy < m.h) moved = doMove(p, 1, 0);
+      if (!moved) tipEl.textContent = '「' + meta(p.id).name + '」挪不到那格，点它旁边相邻的空格';
+    }
+  }
+  drag = null;
+});
+boardEl.addEventListener('pointercancel', function () { drag = null; });
+function cellFromEvent(e) {
+  var rect = boardEl.getBoundingClientRect();
+  var x = Math.floor((e.clientX - rect.left) / rect.width * COLS);
+  var y = Math.floor((e.clientY - rect.top) / rect.height * ROWS);
+  if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return null;
+  return { x: x, y: y };
+}
+document.getElementById('btnUp').addEventListener('click', function () { moveSelected(0, -1); });
+document.getElementById('btnDown').addEventListener('click', function () { moveSelected(0, 1); });
+document.getElementById('btnLeft').addEventListener('click', function () { moveSelected(-1, 0); });
+document.getElementById('btnRight').addEventListener('click', function () { moveSelected(1, 0); });
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('hintBtn').addEventListener('click', hint);
+document.getElementById('restartBtn').addEventListener('click', function () { loadLevel(state.level); beep(440, 0.08, 'triangle'); });
+document.getElementById('nextBtn').addEventListener('click', function () { loadLevel(state.level + 1); });
+document.getElementById('replayBtn').addEventListener('click', function () { loadLevel(state.level); });
+document.getElementById('closeBtn').addEventListener('click', function () { document.getElementById('winOverlay').classList.remove('show'); });
+document.getElementById('sndBtn').addEventListener('click', function () {
+  state.sound = !state.sound;
+  this.textContent = state.sound ? '🔊 音效开' : '🔇 音效关';
+});
+document.addEventListener('keydown', function (e) {
+  if (state.won) return;
+  var k = e.key;
+  if (k === 'ArrowUp' || k === 'w' || k === 'W') { moveSelected(0, -1); e.preventDefault(); }
+  else if (k === 'ArrowDown' || k === 's' || k === 'S') { moveSelected(0, 1); e.preventDefault(); }
+  else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { moveSelected(-1, 0); e.preventDefault(); }
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') { moveSelected(1, 0); e.preventDefault(); }
+  else if (k === 'u' || k === 'U' || k === 'z' || k === 'Z') { undo(); }
+  else if (k === 'h' || k === 'H') { hint(); }
+  else if (k === 'r' || k === 'R') { loadLevel(state.level); }
+});
+
+/* 调试/测试钩子（不影响正常游玩） */
+window.__hrd = {
+  state: state, LEVELS: LEVELS,
+  loadLayout: function (pieces) { state.pieces = clonePieces(pieces); state.moves = 0; state.won = false; state.undoStack = []; render(); },
+  doMove: doMove, selectPiece: selectPiece, moveSelected: moveSelected, undo: undo, hint: hint, isWin: isWin, canMove: canMove
+};
+
+loadLevel(0);
+</script>
+</body>
+</html>
