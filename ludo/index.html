@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>飞行棋大作战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fff7e6,#ffe9c4);min-height:100vh;color:#2d3436}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 42px}
+  .back{display:inline-block;color:#e17055;text-decoration:none;font-weight:800;font-size:15px;padding:6px 0}
+  h1{text-align:center;font-size:26px;margin:4px 0 2px}
+  .sub{text-align:center;color:#636e72;font-size:13px;line-height:1.7;margin-bottom:12px}
+  .players{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .pchip{background:#fff;border-radius:12px;padding:8px 4px 7px;text-align:center;border:2px solid transparent;box-shadow:0 2px 8px rgba(0,0,0,.08);transition:.15s}
+  .pchip.active{border-color:#e17055;transform:scale(1.05)}
+  .pchip .dot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:4px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .pchip .nm{font-weight:800;font-size:14px}
+  .pchip .st{font-size:12px;color:#636e72;margin-top:3px;line-height:1.5}
+  .board{position:relative;width:100%;aspect-ratio:1/1;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow:hidden}
+  .cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr)}
+  .cell{border:1px solid #e9e9e9;display:flex;align-items:center;justify-content:center;font-size:11px;color:#b2bec3;background:#fff}
+  .cell.base-cell{background:#fdf6ec;border-color:#f3e6cf}
+  .cell.center-cell{background:#fff;border-color:#fff}
+  .cell.home-red{background:#fadbd8}.cell.home-green{background:#d5f5e3}.cell.home-yellow{background:#fef9e7}.cell.home-blue{background:#d6eaf8}
+  .cell.start-red{background:#e74c3c;color:#fff;font-weight:800}
+  .cell.start-green{background:#27ae60;color:#fff;font-weight:800}
+  .cell.start-yellow{background:#f1c40f;color:#fff;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .cell.start-blue{background:#2980b9;color:#fff;font-weight:800}
+  .cell.star{color:#f39c12;font-size:13px}
+  .base-area{position:absolute;width:40%;height:40%;border-radius:10px}
+  .base-area.red{background:#e74c3c;left:0;top:0}
+  .base-area.green{background:#27ae60;left:60%;top:0}
+  .base-area.yellow{background:#f1c40f;left:60%;top:60%}
+  .base-area.blue{background:#2980b9;left:0;top:60%}
+  .base-area .spot{position:absolute;width:20%;height:20%;background:#fff;border-radius:50%;box-shadow:inset 0 0 0 3px rgba(0,0,0,.07)}
+  .center-tri{position:absolute;left:40%;top:40%;width:20%;height:20%;background:conic-gradient(from 45deg,#e74c3c 0 25%,#27ae60 0 50%,#f1c40f 0 75%,#2980b9 0 100%);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .tokens{position:absolute;inset:0;pointer-events:none}
+  .token{position:absolute;width:6.6667%;height:6.6667%;pointer-events:auto;transition:left .16s ease,top .16s ease;z-index:5}
+  .token .pawn{width:82%;height:82%;margin:9%;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+  .token.movable{cursor:pointer;z-index:10}
+  .token.movable .pawn{animation:pulse .7s infinite alternate}
+  @keyframes pulse{from{box-shadow:0 0 0 2px #fff,0 0 0 5px rgba(214,48,49,.6)}to{box-shadow:0 0 0 2px #fff,0 0 0 10px rgba(214,48,49,.2)}}
+  .msg{text-align:center;min-height:26px;font-weight:700;font-size:15px;margin:14px 0 8px;line-height:1.6}
+  .controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .dice{font-size:54px;line-height:1;cursor:pointer;user-select:none}
+  button.big{background:#e74c3c;color:#fff;border:none;border-radius:14px;padding:14px 24px;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(231,76,60,.4)}
+  button.big:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  button.small{background:#fff;border:1px solid #dfe6e9;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;cursor:pointer;color:#2d3436}
+  .tips{text-align:center;color:#636e72;font-size:12.5px;line-height:1.9;margin-top:14px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .overlay[hidden]{display:none}
+  .ovcard{background:#fff;border-radius:20px;padding:28px 24px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .ovcard h2{font-size:26px;margin-bottom:10px}
+  .ovcard p{color:#636e72;line-height:1.9;font-size:14.5px;margin-bottom:18px}
+  .rules{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .rules[hidden]{display:none}
+  .rulecard{background:#fff;border-radius:20px;padding:24px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .rulecard h2{font-size:20px;margin-bottom:12px;text-align:center}
+  .rulecard ol{padding-left:20px;line-height:2;font-size:14.5px;color:#2d3436}
+  .rulecard button{margin-top:16px;width:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← 回主页</a>
+  <h1>✈️ 飞行棋大作战</h1>
+  <p class="sub">经典飞行棋：掷出 6 才能起飞，吃掉对手、率先把 4 架飞机全部飞回家！</p>
+
+  <div class="players" id="players"></div>
+
+  <div class="board" id="board">
+    <div class="cells" id="cells"></div>
+    <div class="base-area red"><i class="spot" style="left:15%;top:15%"></i><i class="spot" style="left:65%;top:15%"></i><i class="spot" style="left:15%;top:65%"></i><i class="spot" style="left:65%;top:65%"></i></div>
+    <div class="base-area green"><i class="spot" style="left:15%;top:15%"></i><i class="spot" style="left:65%;top:15%"></i><i class="spot" style="left:15%;top:65%"></i><i class="spot" style="left:65%;top:65%"></i></div>
+    <div class="base-area yellow"><i class="spot" style="left:15%;top:15%"></i><i class="spot" style="left:65%;top:15%"></i><i class="spot" style="left:15%;top:65%"></i><i class="spot" style="left:65%;top:65%"></i></div>
+    <div class="base-area blue"><i class="spot" style="left:15%;top:15%"></i><i class="spot" style="left:65%;top:15%"></i><i class="spot" style="left:15%;top:65%"></i><i class="spot" style="left:65%;top:65%"></i></div>
+    <div class="center-tri">★</div>
+    <div class="tokens" id="tokens"></div>
+  </div>
+
+  <div class="msg" id="msg">轮到你了，点「摇骰子」开始！</div>
+
+  <div class="controls">
+    <div class="dice" id="dice" title="点骰子也可以摇">🎲</div>
+    <button class="big" id="rollBtn">🎲 摇骰子</button>
+    <button class="small" id="restartBtn">↻ 重开</button>
+    <button class="small" id="soundBtn">🔊 音效</button>
+    <button class="small" id="rulesBtn">📖 规则</button>
+  </div>
+
+  <p class="tips">★ 是安全格：停在上面不会被吃 · 彩色格是各家起飞点<br>掷出 6、吃掉对手、飞机到家，都可以再掷一次 · 到家要掷出正好的点数</p>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="ovcard">
+    <h2 id="ovTitle"></h2>
+    <p id="ovText"></p>
+    <button class="big" id="againBtn" style="width:100%">再来一局</button>
+  </div>
+</div>
+
+<div class="rules" id="rulesModal" hidden>
+  <div class="rulecard">
+    <h2>📖 玩法规则</h2>
+    <ol>
+      <li>你是红方（左上），对战绿、黄、蓝三台电脑，轮流掷骰子。</li>
+      <li>掷出 6 才能让一架飞机从基地起飞；已在棋盘上的飞机按点数前进。</li>
+      <li>停在对手飞机所在的格子（★ 安全格除外），把它打回基地，+50 分。</li>
+      <li>飞机走完一圈进入彩色回家路，掷出正好的点数才能飞进中心到家，+100 分。</li>
+      <li>掷出 6、吃子、到家都可以再掷一次；先把 4 架飞机全部送回家者获胜，+500 分。</li>
+      <li>简化规则：无双子封路、无连掷三个 6 取消；只有一步可走时自动走棋。</li>
+    </ol>
+    <button class="big" id="closeRulesBtn">知道了</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+var $=function(id){return document.getElementById(id);};
+/* 52 格环形跑道（[列,行]，0 起），从红方起飞点开始顺时针 */
+var PATH=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],[6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]];
+var START_IDX=[0,13,26,39];                 /* 红/绿/黄/蓝起飞点在跑道上的下标 */
+var SAFE={0:1,8:1,13:1,21:1,26:1,34:1,39:1,47:1}; /* 安全格：4 个起飞点 + 4 个星格 */
+var HOME=[                                   /* 各色回家路（5 格），最后进中心 */
+  [[1,7],[2,7],[3,7],[4,7],[5,7]],
+  [[7,1],[7,2],[7,3],[7,4],[7,5]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9]]
+];
+var BASE=[                                   /* 各色基地 4 个停机位 */
+  [[1,1],[4,1],[1,4],[4,4]],
+  [[10,1],[13,1],[10,4],[13,4]],
+  [[10,10],[13,10],[10,13],[13,13]],
+  [[1,10],[4,10],[1,13],[4,13]]
+];
+var PCOLOR=['#e74c3c','#27ae60','#f1c40f','#2980b9'];
+var PNAME=['red','green','yellow','blue'];
+var PCN=['红','绿','黄','蓝'];
+var PLAYERS=[{name:'你',ai:false},{name:'绿电脑',ai:true},{name:'黄电脑',ai:true},{name:'蓝电脑',ai:true}];
+var DICE_FACES=['⚀','⚁','⚂','⚃','⚄','⚅'];
+var gid=0, state=null, tokenEls=[], audioCtx=null;
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function tone(f,d,type,v){
+  if(!state||!state.sound) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.value=f; g.gain.value=v||0.1;
+    o.connect(g); g.connect(audioCtx.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+(d||0.08));
+    o.stop(audioCtx.currentTime+(d||0.08));
+  }catch(e){}
+}
+function loadWins(){ try{return +(localStorage.getItem('ludo-wins')||0)||0;}catch(e){return 0;} }
+function saveWins(n){ try{localStorage.setItem('ludo-wins',String(n));}catch(e){} }
+
+function newGame(){
+  gid++;
+  state={tokens:[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+    turn:0,dice:0,phase:'roll',legal:[],score:0,wins:loadWins(),
+    sound:(function(){try{return localStorage.getItem('ludo-sound')!=='off';}catch(e){return true;}})(),
+    over:false};
+  $('overlay').hidden=true;
+  $('soundBtn').textContent=state.sound?'🔊 音效':'🔇 静音';
+  buildTokens();
+  setMsg('轮到你了，点「摇骰子」开始！');
+  renderAll();
+}
+
+/* ---------- 棋盘 ---------- */
+function buildBoard(){
+  var cells=$('cells'); cells.innerHTML='';
+  var trackMap={},homeMap={},startMap={};
+  PATH.forEach(function(cr,i){trackMap[cr[0]+','+cr[1]]=i;});
+  HOME.forEach(function(arr,pi){arr.forEach(function(cr){homeMap[cr[0]+','+cr[1]]=pi;});});
+  START_IDX.forEach(function(idx,pi){var cr=PATH[idx];startMap[cr[0]+','+cr[1]]=pi;});
+  for(var r=0;r<15;r++)for(var c=0;c<15;c++){
+    var d=document.createElement('div'),k=c+','+r;
+    if(r>=6&&r<=8&&c>=6&&c<=8){ d.className='cell center-cell'; }
+    else if(k in homeMap){ d.className='cell home home-'+PNAME[homeMap[k]]; }
+    else if(k in startMap){ d.className='cell start start-'+PNAME[startMap[k]]; d.textContent='★'; }
+    else if(k in trackMap){
+      var idx=trackMap[k];
+      if(SAFE[idx]&&START_IDX.indexOf(idx)<0){ d.className='cell star'; d.textContent='★'; }
+      else d.className='cell';
+    }
+    else if((r<6&&c<6)||(r<6&&c>8)||(r>8&&c<6)||(r>8&&c>8)){ d.className='cell base-cell'; }
+    else d.className='cell';
+    cells.appendChild(d);
+  }
+}
+function buildTokens(){
+  var wrap=$('tokens'); wrap.innerHTML=''; tokenEls=[];
+  for(var pi=0;pi<4;pi++){
+    tokenEls[pi]=[];
+    for(var ti=0;ti<4;ti++){
+      (function(pi,ti){
+        var el=document.createElement('div'); el.className='token';
+        var pawn=document.createElement('div'); pawn.className='pawn';
+        pawn.style.background=PCOLOR[pi]; pawn.textContent='✈️';
+        el.appendChild(pawn);
+        el.addEventListener('click',function(){
+          if(state&&state.phase==='move'&&state.turn===0&&state.legal&&state.legal.indexOf(ti)>=0) doMove(0,ti);
+        });
+        wrap.appendChild(el); tokenEls[pi][ti]=el;
+      })(pi,ti);
+    }
+  }
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll(){ renderPlayers(); renderTokens(); renderDice(); $('rollBtn').disabled=!(state.phase==='roll'&&state.turn===0&&!state.over); }
+function renderPlayers(){
+  var box=$('players'); box.innerHTML='';
+  PLAYERS.forEach(function(pl,pi){
+    var home=state.tokens[pi].filter(function(p){return p===57;}).length;
+    var d=document.createElement('div');
+    d.className='pchip'+(state.turn===pi&&!state.over?' active':'');
+    var extra=pi===0?('<br>⭐ '+state.score+' 分 · 🏆 '+state.wins+' 胜'):'';
+    d.innerHTML='<span class="dot" style="background:'+PCOLOR[pi]+'"></span><span class="nm">'+pl.name+'</span><div class="st">🏠 '+home+'/4 到家'+extra+'</div>';
+    box.appendChild(d);
+  });
+}
+function renderDice(){ $('dice').textContent=state.dice?DICE_FACES[state.dice-1]:'🎲'; }
+function setMsg(t){ $('msg').textContent=t; }
+function renderTokens(){
+  var groups={},pos=[];
+  for(var pi=0;pi<4;pi++)for(var ti=0;ti<4;ti++){
+    var p=state.tokens[pi][ti],c,r,scale=1;
+    if(p===0){ c=BASE[pi][ti][0]; r=BASE[pi][ti][1]; }
+    else if(p<=51){ var cr=PATH[(START_IDX[pi]+p-1)%52]; c=cr[0]; r=cr[1]; }
+    else if(p<=56){ var hc=HOME[pi][p-52]; c=hc[0]; r=hc[1]; }
+    else{
+      var anchors=[[6.3,6.3],[7.7,6.3],[7.7,7.7],[6.3,7.7]];
+      c=anchors[pi][0]+(ti%2)*0.45; r=anchors[pi][1]+Math.floor(ti/2)*0.45; scale=0.55;
+    }
+    var key=(p===57)?('done'+pi):(c+','+r);
+    (groups[key]=groups[key]||[]).push([pi,ti]);
+    pos.push([pi,ti,c,r,scale,key]);
+  }
+  var OFF={1:[[0,0]],2:[[-0.22,-0.22],[0.22,0.22]],3:[[-0.22,-0.22],[0.22,-0.22],[0,0.22]],4:[[-0.22,-0.22],[0.22,-0.22],[-0.22,0.22],[0.22,0.22]]};
+  pos.forEach(function(it){
+    var pi=it[0],ti=it[1],c=it[2],r=it[3],key=it[5];
+    var g=groups[key],idx=0;
+    for(var i=0;i<g.length;i++) if(g[i][0]===pi&&g[i][1]===ti) idx=i;
+    var off=(OFF[g.length]||[[0,0]])[Math.min(idx,(OFF[g.length]||[[0,0]]).length-1)];
+    var el=tokenEls[pi][ti],w=100/15;
+    el.style.left=((c+off[0])*w)+'%';
+    el.style.top=((r+off[1])*w)+'%';
+    var pawn=el.querySelector('.pawn');
+    pawn.style.width=(g.length>1?58:82)+'%';
+    pawn.style.height=(g.length>1?58:82)+'%';
+    pawn.style.margin=(g.length>1?21:9)+'%';
+    var movable=state.phase==='move'&&state.turn===0&&pi===0&&state.legal&&state.legal.indexOf(ti)>=0;
+    el.classList.toggle('movable',!!movable);
+    el.style.zIndex=movable?10:5;
+  });
+}
+
+/* ---------- 规则 ---------- */
+function trackIdx(pi,p){ return (START_IDX[pi]+p-1)%52; }
+function legalMoves(pi,dice){
+  var moves=[];
+  state.tokens[pi].forEach(function(p,ti){
+    if(p===0&&dice===6) moves.push(ti);
+    else if(p>=1&&p<=56&&p+dice<=57) moves.push(ti);
+  });
+  return moves;
+}
+function aiChoose(pi,moves){
+  var best=moves[0],bestScore=-1e9;
+  moves.forEach(function(ti){
+    var p=state.tokens[pi][ti],s=Math.random()*10;
+    var np=(p===0)?1:p+state.dice;
+    if(p===0) s+=500;
+    if(np===57) s+=900;
+    if(np>=1&&np<=51){
+      var idx=trackIdx(pi,np),eats=false;
+      for(var op=0;op<4;op++){ if(op===pi)continue;
+        state.tokens[op].forEach(function(opP){
+          if(opP>=1&&opP<=51&&trackIdx(op,opP)===idx&&!SAFE[idx]) eats=true;
+        });
+      }
+      if(eats) s+=1000;
+      if(SAFE[idx]) s+=200;
+      for(var op2=0;op2<4;op2++){ if(op2===pi)continue;
+        state.tokens[op2].forEach(function(opP){
+          if(opP>=1&&opP<=51){ var d=(idx-trackIdx(op2,opP)+52)%52; if(d>=1&&d<=6) s-=120; }
+        });
+      }
+    }
+    s+=np*2;
+    if(s>bestScore){bestScore=s;best=ti;}
+  });
+  return best;
+}
+
+/* ---------- 回合流程 ---------- */
+async function rollDice(){
+  if(!state||state.phase!=='roll'||state.over) return;
+  var g=gid;
+  state.phase='anim'; state.legal=[]; renderAll();
+  for(var i=0;i<8;i++){
+    if(g!==gid) return;
+    state.dice=1+Math.floor(Math.random()*6); renderDice(); tone(700,0.03,'square',0.05);
+    await sleep(70);
+  }
+  if(g!==gid) return;
+  state.dice=1+Math.floor(Math.random()*6);
+  renderDice(); tone(500,0.1);
+  var moves=legalMoves(state.turn,state.dice);
+  if(moves.length===0){
+    setMsg(PLAYERS[state.turn].name+'掷出 '+state.dice+' 点，无棋可走');
+    await sleep(1000); if(g!==gid) return;
+    endTurn(false); return;
+  }
+  state.phase='move'; state.legal=moves; renderAll();
+  if(PLAYERS[state.turn].ai){
+    await sleep(500); if(g!==gid) return;
+    doMove(state.turn,aiChoose(state.turn,moves));
+  }else if(moves.length===1){
+    setMsg('掷出 '+state.dice+' 点，只有一步可走，自动走棋');
+    await sleep(650); if(g!==gid) return;
+    doMove(0,moves[0]);
+  }else{
+    setMsg('掷出 '+state.dice+' 点，点一架发光的飞机走棋');
+  }
+}
+async function doMove(pi,ti){
+  if(!state||state.phase!=='move'||state.over) return;
+  var g=gid;
+  state.phase='anim'; state.legal=[]; renderAll();
+  var dice=state.dice,from=state.tokens[pi][ti],captured=false,finished=false;
+  for(var s=1;s<=dice;s++){
+    if(g!==gid) return;
+    state.tokens[pi][ti]=from+s;
+    renderTokens(); tone(520+s*40,0.05,'sine',0.08);
+    await sleep(160);
+  }
+  if(g!==gid) return;
+  var p=state.tokens[pi][ti];
+  if(p===57){
+    finished=true; if(pi===0) state.score+=100;
+  }else if(p<=51){
+    var idx=trackIdx(pi,p);
+    if(!SAFE[idx]){
+      for(var op=0;op<4;op++){ if(op===pi)continue;
+        for(var oti=0;oti<4;oti++){
+          var opP=state.tokens[op][oti];
+          if(opP>=1&&opP<=51&&trackIdx(op,opP)===idx){ state.tokens[op][oti]=0; captured=true; }
+        }
+      }
+      if(captured&&pi===0) state.score+=50;
+    }
+  }
+  if(captured){ tone(300,0.15,'square',0.1); setMsg(PLAYERS[pi].name+'吃掉了对手的飞机！'+(pi===0?'+50 分，':'')+'再掷一次'); }
+  else if(finished){ tone(880,0.12); setMsg(PLAYERS[pi].name+'一架飞机到家了！'+(pi===0?'+100 分，':'')+'再掷一次'); }
+  renderAll();
+  await sleep(captured||finished?900:350);
+  if(g!==gid) return;
+  if(state.tokens[pi].every(function(v){return v===57;})){ gameOver(pi); return; }
+  endTurn(dice===6||captured||finished);
+}
+function endTurn(extra){
+  if(!state||state.over) return;
+  var g=gid;
+  if(!extra) state.turn=(state.turn+1)%4;
+  state.phase='roll'; state.dice=0; state.legal=[];
+  renderAll();
+  if(PLAYERS[state.turn].ai){
+    setMsg(PLAYERS[state.turn].name+'思考中…');
+    setTimeout(function(){
+      if(g===gid&&state&&!state.over&&state.phase==='roll'&&PLAYERS[state.turn].ai) rollDice();
+    },850);
+  }else{
+    setMsg(extra?'再掷一次！点「摇骰子」':'轮到你了，点「摇骰子」');
+  }
+}
+function gameOver(pi){
+  state.over=true; state.phase='over';
+  var win=pi===0;
+  if(win){ state.score+=500; state.wins++; saveWins(state.wins); [523,659,784,1047].forEach(function(f,i){setTimeout(function(){tone(f,0.18,'sine',0.12);},i*160);}); }
+  else{ tone(220,0.4,'sawtooth',0.08); }
+  renderAll();
+  $('ovTitle').textContent=win?'🏆 你赢了！':'😢 '+PLAYERS[pi].name+'获胜';
+  $('ovText').textContent=win
+    ? '4 架飞机全部飞回家！本局得分 '+state.score+' 分，累计胜场 '+state.wins+' 场。'
+    : PLAYERS[pi].name+'先把 4 架飞机送回了家。本局得分 '+state.score+' 分，再来一局翻盘吧！';
+  $('overlay').hidden=false;
+}
+
+/* ---------- 入口 ---------- */
+$('rollBtn').addEventListener('click',rollDice);
+$('dice').addEventListener('click',rollDice);
+$('restartBtn').addEventListener('click',function(){ newGame(); });
+$('againBtn').addEventListener('click',function(){ newGame(); });
+$('soundBtn').addEventListener('click',function(){
+  state.sound=!state.sound;
+  try{localStorage.setItem('ludo-sound',state.sound?'on':'off');}catch(e){}
+  $('soundBtn').textContent=state.sound?'🔊 音效':'🔇 静音';
+});
+$('rulesBtn').addEventListener('click',function(){ $('rulesModal').hidden=false; });
+$('closeRulesBtn').addEventListener('click',function(){ $('rulesModal').hidden=true; });
+$('rulesModal').addEventListener('click',function(e){ if(e.target===$('rulesModal')) $('rulesModal').hidden=true; });
+buildBoard();
+newGame();
+window.__ludo={get state(){return state;},newGame:newGame,rollDice:rollDice,doMove:doMove,legalMoves:legalMoves,PATH:PATH};
+</script>
+</body>
+</html>
