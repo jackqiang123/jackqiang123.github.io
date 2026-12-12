@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>数织大作战 - 逻辑填涂解谜</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root { --cell: 32px; }
+  body {
+    margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, #0f2027 0%, #203a43 55%, #2c5364 100%);
+    color: #eef6f8; min-height: 100vh; touch-action: manipulation;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 12px 12px 40px; }
+  .back { display: inline-block; color: #9fd8e8; text-decoration: none; font-size: 15px; padding: 6px 2px; }
+  .back:active { opacity: .6; }
+  h1 { text-align: center; font-size: 26px; margin: 4px 0 2px; letter-spacing: 2px; }
+  .sub { text-align: center; color: #b9d6de; font-size: 13px; margin: 0 0 12px; }
+  .hud {
+    display: flex; gap: 8px; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; font-size: 14px;
+  }
+  .hud b { color: #ffd75e; }
+  .hud .hearts { font-size: 16px; letter-spacing: 1px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 14px; font-size: 16px; font-weight: 700;
+    cursor: pointer; color: #123; background: #ffd75e; box-shadow: 0 3px 0 #c9a227;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9a227; }
+  .btn.ghost { background: rgba(255,255,255,.14); color: #eef6f8; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+  .btn.small { padding: 8px 10px; font-size: 14px; border-radius: 10px; }
+  .btn:disabled { opacity: .4; }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .row .btn { flex: 1; }
+  .mode-btn.on { background: #4dd0e1; box-shadow: 0 3px 0 #2a9aad; color: #062a30; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .toolbar .btn { flex: 1; }
+  .board-wrap { overflow-x: auto; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 10px; }
+  table.board { border-collapse: collapse; margin: 0 auto; user-select: none; }
+  table.board th, table.board td { padding: 0; text-align: center; vertical-align: middle; }
+  .clue { color: #bfe6ef; font-size: 12px; font-weight: 700; line-height: 1.25; min-width: 20px; }
+  .clue-col { height: calc(var(--cell) * 0.9); }
+  .clue-row { width: calc(var(--cell) * 0.9); }
+  .clue .sep { color: #5f8b96; font-weight: 400; }
+  td.cell {
+    width: var(--cell); height: var(--cell); min-width: var(--cell);
+    background: #f4fbfc; border: 1px solid #b9cfd6; cursor: pointer; font-size: 15px; color: #8fa9b3;
+    padding: 0;
+  }
+  td.cell:nth-child(5n+1) { border-left-width: 2px; border-left-color: #7fa8b3; }
+  tr:nth-child(5n+1) td.cell { border-top-width: 2px; border-top-color: #7fa8b3; }
+  td.cell.filled { background: #2b3a4a; }
+  td.cell.marked { background: #e8f1f3; color: #9db6bf; font-weight: 700; }
+  td.cell.wrong { background: #e74c3c !important; animation: shake .3s; }
+  td.cell.hint-flash { animation: hintflash .8s; }
+  td.cell:focus { outline: 3px solid #ffd75e; outline-offset: -3px; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-3px)} 75%{transform:translateX(3px)} }
+  @keyframes hintflash { 0%{background:#ffd75e} 100%{background:#2b3a4a} }
+  .progress { height: 10px; background: rgba(255,255,255,.15); border-radius: 6px; overflow: hidden; margin: 10px 0 4px; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, #4dd0e1, #ffd75e); width: 0%; transition: width .25s; }
+  .prog-text { text-align: center; font-size: 13px; color: #b9d6de; }
+  .howto {
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.7; color: #cfe6ec; margin-top: 12px;
+  }
+  .howto b { color: #ffd75e; }
+  /* 选关 */
+  .levels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .level-card {
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 14px; padding: 14px 10px; text-align: center; cursor: pointer;
+  }
+  .level-card:active { transform: scale(.97); }
+  .level-card .pic { font-size: 34px; line-height: 1; }
+  .level-card h3 { margin: 8px 0 2px; font-size: 16px; }
+  .level-card p { margin: 0; font-size: 12.5px; color: #b9d6de; }
+  .level-card .stars { color: #ffd75e; font-size: 15px; letter-spacing: 2px; margin-top: 4px; min-height: 20px; }
+  .level-card.locked { opacity: .45; }
+  .level-card.wide { grid-column: 1 / -1; }
+  /* 结算遮罩 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(4,18,24,.82); z-index: 50;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    background: #12303c; border: 1px solid rgba(255,255,255,.2); border-radius: 18px;
+    padding: 22px 18px; width: 100%; max-width: 360px; text-align: center;
+  }
+  .panel h2 { margin: 0 0 6px; font-size: 24px; }
+  .panel .big-stars { font-size: 34px; color: #ffd75e; letter-spacing: 6px; margin: 6px 0; }
+  .panel p { margin: 6px 0; font-size: 15px; color: #cfe6ec; }
+  .panel p b { color: #ffd75e; }
+  .panel .row { margin-top: 14px; }
+  .hidden { display: none !important; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  .icon-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); color: #eef6f8; border-radius: 10px; font-size: 16px; padding: 6px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="icon-btn" id="soundBtn" title="音效开关">🔊</button>
+  </div>
+  <h1>🧩 数织大作战</h1>
+  <p class="sub">看数字提示填涂格子，拼出隐藏图案</p>
+
+  <!-- 选关界面 -->
+  <div id="levelScreen">
+    <div class="levels" id="levelList"></div>
+    <div class="howto">
+      <b>怎么玩：</b>每行 / 每列顶上的数字表示这一行（列）里连续涂黑的格子数，
+      比如「3 1」就是先连涂 3 格、空至少 1 格、再涂 1 格。按提示把格子涂满，就能拼出图案！<br>
+      👆 点格子涂色；切换到「打叉」模式可以把确定是空白的格子打叉标记。<br>
+      ❤️ 涂错会扣一颗心，3 颗心用完本关失败；<b>提示</b>会免费帮你涂一格（每关 3 次）。<br>
+      ⌨️ 键盘：方向键移动光标，空格涂色，X 打叉，H 提示。
+    </div>
+  </div>
+
+  <!-- 游戏界面 -->
+  <div id="gameScreen" class="hidden">
+    <div class="hud">
+      <span>第 <b id="lvName">1</b> 关</span>
+      <span class="hearts" id="hearts">❤️❤️❤️</span>
+      <span>⏱ <b id="timer">0:00</b></span>
+      <span>⭐ <b id="score">0</b></span>
+    </div>
+    <div class="row">
+      <button class="btn mode-btn on" id="fillModeBtn">🖌️ 涂色</button>
+      <button class="btn mode-btn ghost" id="markModeBtn">✖️ 打叉</button>
+    </div>
+    <div class="board-wrap"><table class="board" id="board"></table></div>
+    <div class="progress"><div id="progBar"></div></div>
+    <div class="prog-text" id="progText">已涂 0 / 0</div>
+    <div class="toolbar">
+      <button class="btn ghost" id="hintBtn">💡 提示（3）</button>
+      <button class="btn ghost" id="clearBtn">🧹 清空</button>
+      <button class="btn ghost" id="backBtn">📋 选关</button>
+    </div>
+    <div class="howto" id="levelTip"></div>
+  </div>
+</div>
+
+<!-- 胜利 / 失败遮罩 -->
+<div class="overlay" id="overlay">
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+'use strict';
+/* 数织大作战：5 关像素画，按行列数字提示填涂。# 为涂色格，. 为空白格。 */
+var LEVELS = [
+  { name: '爱心', pic: '❤️', size: 5, par: 60, tip: '第 1 关热身：小小一颗爱心，5×5 很好上手。先从数字最大的那行下手！',
+    rows: ['##.##','#####','#####','.###.','..#..'] },
+  { name: '小猫', pic: '🐱', size: 8, par: 150, tip: '第 2 关：一只竖着耳朵的小猫。注意眼睛是两个空洞，先把猫脸轮廓涂出来。',
+    rows: ['#......#','##....##','########','########','##.##.##','########','.######.','...##...'] },
+  { name: '帆船', pic: '⛵', size: 10, par: 240, tip: '第 3 关：扬帆的小船。桅杆在第 5 列竖着，船帆是向右展开的三角形，船身在最下面两行。',
+    rows: ['....#.....','....##....','....###...','....####..','....#####.','....#.....','....#.....','....#.....','##########','.########.'] },
+  { name: '蝴蝶', pic: '🦋', size: 12, par: 360, tip: '第 4 关：左右对称的蝴蝶。先涂中间两列的身体，再顺着对称关系把两边翅膀一起拼出来。',
+    rows: ['..#......#..','...#....#...','###.####.###','############','############','.##########.','..########..','...######...','....####....','.....##.....','.....##.....','.....##.....'] },
+  { name: '火箭', pic: '🚀', size: 15, par: 480, tip: '第 5 关：冲上云霄的火箭！中间第 8 列是对称轴，顶上是尖尖的鼻锥，第 8 行中间有个圆窗户。',
+    rows: ['.......#.......','......###......','......###......','.....#####.....','.....#####.....','.....#####.....','....#######....','....###.###....','....#######....','...#########...','...#########...','...#########...','..###########..','..##..###..##..','.......#.......'] }
+];
+var MAX_ERRORS = 3;
+var MAX_HINTS = 3;
+
+var levelIdx = 0, grid = [], errors = 0, hintsLeft = MAX_HINTS, seconds = 0,
+    timerId = null, started = false, finished = false, mode = 'fill',
+    filledCount = 0, totalFilled = 0, score = 0, cursor = { r: 0, c: 0 },
+    soundOn = true, audioCtx = null;
+
+function $(id) { return document.getElementById(id); }
+
+/* ---------- 纯逻辑：由字符串图案算行列提示 ---------- */
+function lineClue(line) {
+  var out = [], run = 0;
+  for (var i = 0; i < line.length; i++) {
+    if (line[i] === '#') { run++; }
+    else if (run > 0) { out.push(run); run = 0; }
+  }
+  if (run > 0) { out.push(run); }
+  return out.length ? out : [0];
+}
+function computeClues(rows) {
+  var n = rows.length, rowClues = [], colClues = [];
+  for (var r = 0; r < n; r++) { rowClues.push(lineClue(rows[r])); }
+  for (var c = 0; c < n; c++) {
+    var col = '';
+    for (var rr = 0; rr < n; rr++) { col += rows[rr][c]; }
+    colClues.push(lineClue(col));
+  }
+  return { rowClues: rowClues, colClues: colClues };
+}
+function countFilled(rows) {
+  var t = 0;
+  for (var r = 0; r < rows.length; r++) {
+    for (var c = 0; c < rows[r].length; c++) { if (rows[r][c] === '#') { t++; } }
+  }
+  return t;
+}
+
+/* ---------- 音效 ---------- */
+function beep(freq, dur, type) {
+  if (!soundOn) { return; }
+  try {
+    if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 无音频环境时静默 */ }
+}
+
+/* ---------- 选关 ---------- */
+function bestData() {
+  try { return JSON.parse(localStorage.getItem('nonogram_best') || '{}'); }
+  catch (e) { return {}; }
+}
+function saveBest(idx, stars, sc) {
+  var d = bestData();
+  if (!d[idx] || sc > d[idx].score) { d[idx] = { stars: stars, score: sc }; }
+  else if (stars > d[idx].stars) { d[idx].stars = stars; }
+  try { localStorage.setItem('nonogram_best', JSON.stringify(d)); } catch (e) { /* 忽略 */ }
+}
+function renderLevels() {
+  var d = bestData(), html = '';
+  for (var i = 0; i < LEVELS.length; i++) {
+    var lv = LEVELS[i], b = d[i], stars = b ? '★'.repeat(b.stars) + '☆'.repeat(3 - b.stars) : '☆☆☆';
+    var best = b ? ('最高分 ' + b.score) : '未通关';
+    html += '<div class="level-card" data-idx="' + i + '">' +
+      '<div class="pic">' + lv.pic + '</div><h3>第 ' + (i + 1) + ' 关 · ' + lv.name + '</h3>' +
+      '<p>' + lv.size + '×' + lv.size + ' · ' + best + '</p><div class="stars">' + stars + '</div></div>';
+  }
+  $('levelList').innerHTML = html;
+  var cards = $('levelList').querySelectorAll('.level-card');
+  for (var j = 0; j < cards.length; j++) {
+    cards[j].addEventListener('click', function () { startLevel(parseInt(this.getAttribute('data-idx'), 10)); });
+  }
+}
+
+/* ---------- 开局 ---------- */
+function startLevel(idx) {
+  levelIdx = idx;
+  var lv = LEVELS[idx], n = lv.size;
+  grid = [];
+  for (var r = 0; r < n; r++) { grid.push(new Array(n).fill(0)); }
+  errors = 0; hintsLeft = MAX_HINTS; seconds = 0; started = false; finished = false;
+  filledCount = 0; totalFilled = countFilled(lv.rows); score = 0;
+  cursor = { r: 0, c: 0 };
+  stopTimer();
+  $('lvName').textContent = (idx + 1) + ' · ' + lv.name;
+  $('levelTip').innerHTML = '<b>本关提示：</b>' + lv.tip;
+  setMode('fill');
+  $('levelScreen').classList.add('hidden');
+  $('gameScreen').classList.remove('hidden');
+  $('overlay').classList.remove('show');
+  updateHud();
+  renderBoard();
+  fitCell();
+}
+function fitCell() {
+  var n = LEVELS[levelIdx].size;
+  var avail = Math.min(window.innerWidth, 480) - 130;
+  var px = Math.max(18, Math.min(38, Math.floor(avail / n)));
+  document.documentElement.style.setProperty('--cell', px + 'px');
+}
+window.addEventListener('resize', function () { if (!$('gameScreen').classList.contains('hidden')) { fitCell(); } });
+
+/* ---------- 棋盘渲染 ---------- */
+function renderBoard() {
+  var lv = LEVELS[levelIdx], n = lv.size, clues = computeClues(lv.rows);
+  var html = '<thead><tr><th class="clue clue-col"></th>';
+  for (var c = 0; c < n; c++) {
+    html += '<th class="clue clue-col">' + clues.colClues[c].join('<br>') + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (var r = 0; r < n; r++) {
+    html += '<tr><th class="clue clue-row">' + clues.rowClues[r].join(' ') + '</th>';
+    for (var cc = 0; cc < n; cc++) {
+      var st = grid[r][cc];
+      html += '<td class="cell' + (st === 1 ? ' filled' : '') + (st === 2 ? ' marked' : '') +
+        '" data-r="' + r + '" data-c="' + cc + '" tabindex="0" role="button" aria-label="第' + (r + 1) + '行第' + (cc + 1) + '列">' +
+        (st === 2 ? '✕' : '') + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  $('board').innerHTML = html;
+  var cells = $('board').querySelectorAll('td.cell');
+  for (var i = 0; i < cells.length; i++) {
+    cells[i].addEventListener('click', onCellClick);
+    cells[i].addEventListener('keydown', onCellKey);
+  }
+  updateProgress();
+}
+function cellEl(r, c) {
+  return $('board').querySelector('td[data-r="' + r + '"][data-c="' + c + '"]');
+}
+
+/* ---------- 操作 ---------- */
+function startClockIfNeeded() {
+  if (started || finished) { return; }
+  started = true;
+  timerId = setInterval(function () {
+    seconds++;
+    $('timer').textContent = fmtTime(seconds);
+  }, 1000);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+function fmtTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+function onCellClick(e) {
+  var r = parseInt(e.currentTarget.getAttribute('data-r'), 10);
+  var c = parseInt(e.currentTarget.getAttribute('data-c'), 10);
+  cursor = { r: r, c: c };
+  actOnCell(r, c);
+}
+function onCellKey(e) {
+  var r = parseInt(e.currentTarget.getAttribute('data-r'), 10);
+  var c = parseInt(e.currentTarget.getAttribute('data-c'), 10);
+  var n = LEVELS[levelIdx].size;
+  if (e.key === 'ArrowUp' && r > 0) { e.preventDefault(); cellEl(r - 1, c).focus(); }
+  else if (e.key === 'ArrowDown' && r < n - 1) { e.preventDefault(); cellEl(r + 1, c).focus(); }
+  else if (e.key === 'ArrowLeft' && c > 0) { e.preventDefault(); cellEl(r, c - 1).focus(); }
+  else if (e.key === 'ArrowRight' && c < n - 1) { e.preventDefault(); cellEl(r, c + 1).focus(); }
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); cursor = { r: r, c: c }; actOnCell(r, c); }
+  else if (e.key === 'x' || e.key === 'X') { e.preventDefault(); toggleMark(r, c); }
+  else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); useHint(); }
+}
+function actOnCell(r, c) {
+  if (finished) { return; }
+  if (mode === 'mark') { toggleMark(r, c); return; }
+  startClockIfNeeded();
+  if (grid[r][c] === 1) { /* 已涂：点一下取消 */
+    grid[r][c] = 0; filledCount--; beep(300, 0.08, 'sine');
+  } else if (grid[r][c] === 2) { /* 打叉格：先清除叉再涂 */
+    grid[r][c] = 0;
+    renderBoard(); cellEl(r, c).focus();
+    return;
+  } else if (LEVELS[levelIdx].rows[r][c] === '#') {
+    grid[r][c] = 1; filledCount++; score += 10; beep(660, 0.09, 'sine');
+    if (filledCount === totalFilled) { winLevel(); return; }
+  } else {
+    /* 涂错：扣心、红闪、不保留 */
+    errors++; score = Math.max(0, score - 20); beep(180, 0.25, 'sawtooth');
+    var el = cellEl(r, c);
+    el.classList.add('wrong');
+    setTimeout(function () { el.classList.remove('wrong'); }, 350);
+    updateHud();
+    if (errors >= MAX_ERRORS) { failLevel(); }
+    return; /* 涂错不重建棋盘，保留红闪提示 */
+  }
+  renderBoard();
+  var el2 = cellEl(r, c);
+  if (el2) { el2.focus(); }
+  updateHud();
+}
+function toggleMark(r, c) {
+  if (finished) { return; }
+  startClockIfNeeded();
+  if (grid[r][c] === 1) { return; } /* 已涂格不能打叉 */
+  grid[r][c] = grid[r][c] === 2 ? 0 : 2;
+  beep(440, 0.06, 'sine');
+  renderBoard();
+  var el = cellEl(r, c);
+  if (el) { el.focus(); }
+}
+function setMode(m) {
+  mode = m;
+  $('fillModeBtn').classList.toggle('on', m === 'fill');
+  $('fillModeBtn').classList.toggle('ghost', m !== 'fill');
+  $('markModeBtn').classList.toggle('on', m === 'mark');
+  $('markModeBtn').classList.toggle('ghost', m !== 'mark');
+}
+function useHint() {
+  if (finished || hintsLeft <= 0) { return; }
+  startClockIfNeeded();
+  var lv = LEVELS[levelIdx], n = lv.size, cand = [];
+  for (var r = 0; r < n; r++) {
+    for (var c = 0; c < n; c++) {
+      if (lv.rows[r][c] === '#' && grid[r][c] !== 1) { cand.push([r, c]); }
+    }
+  }
+  if (!cand.length) { return; }
+  var pick = cand[Math.floor(Math.random() * cand.length)];
+  grid[pick[0]][pick[1]] = 1; filledCount++; hintsLeft--; score += 10;
+  beep(880, 0.12, 'sine');
+  renderBoard();
+  var el = cellEl(pick[0], pick[1]);
+  if (el) { el.classList.add('hint-flash'); }
+  updateHud();
+  if (filledCount === totalFilled) { winLevel(); }
+}
+function clearBoard() {
+  if (finished) { return; }
+  var n = LEVELS[levelIdx].size;
+  for (var r = 0; r < n; r++) { for (var c = 0; c < n; c++) { if (grid[r][c] === 1) { grid[r][c] = 0; } } }
+  filledCount = 0;
+  renderBoard(); updateHud();
+}
+
+/* ---------- HUD / 进度 ---------- */
+function updateHud() {
+  $('hearts').textContent = '❤️'.repeat(Math.max(0, MAX_ERRORS - errors)) + '🖤'.repeat(errors);
+  $('timer').textContent = fmtTime(seconds);
+  $('score').textContent = score;
+  $('hintBtn').textContent = '💡 提示（' + hintsLeft + '）';
+  $('hintBtn').disabled = hintsLeft <= 0 || finished;
+}
+function updateProgress() {
+  var pct = totalFilled ? Math.round(filledCount / totalFilled * 100) : 0;
+  $('progBar').style.width = pct + '%';
+  $('progText').textContent = '已涂 ' + filledCount + ' / ' + totalFilled + '（' + pct + '%）';
+}
+
+/* ---------- 胜负 ---------- */
+function calcStars() {
+  if (errors === 0 && seconds <= LEVELS[levelIdx].par) { return 3; }
+  if (errors <= 1) { return 2; }
+  return 1;
+}
+function winLevel() {
+  finished = true; stopTimer();
+  var timeBonus = Math.max(0, LEVELS[levelIdx].par - seconds) * 5;
+  var finalScore = score + timeBonus;
+  var stars = calcStars();
+  saveBest(levelIdx, stars, finalScore);
+  beep(523, 0.12, 'sine'); setTimeout(function () { beep(659, 0.12, 'sine'); }, 120);
+  setTimeout(function () { beep(784, 0.2, 'sine'); }, 240);
+  var isLast = levelIdx === LEVELS.length - 1;
+  $('panel').innerHTML =
+    '<h2>🎉 通关啦！</h2><div class="big-stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>' +
+    '<p>拼出「' + LEVELS[levelIdx].pic + LEVELS[levelIdx].name + '」！</p>' +
+    '<p>得分 <b>' + finalScore + '</b>（含时间奖励 +' + timeBonus + '）</p>' +
+    '<p>用时 ' + fmtTime(seconds) + ' · 涂错 ' + errors + ' 次 · 剩余提示 ' + hintsLeft + ' 次</p>' +
+    '<div class="row">' +
+    (isLast ? '' : '<button class="btn" id="nextBtn">下一关 →</button>') +
+    '<button class="btn ghost" id="replayBtn">重玩本关</button>' +
+    '<button class="btn ghost" id="selectBtn">选关</button></div>';
+  $('overlay').classList.add('show');
+  var nb = $('nextBtn'); if (nb) { nb.addEventListener('click', function () { startLevel(levelIdx + 1); }); }
+  $('replayBtn').addEventListener('click', function () { startLevel(levelIdx); });
+  $('selectBtn').addEventListener('click', showLevels);
+}
+function failLevel() {
+  finished = true; stopTimer();
+  beep(160, 0.4, 'sawtooth');
+  $('panel').innerHTML =
+    '<h2>💔 本关失败</h2><p>3 颗心都用完啦，别灰心——<br>先看数字提示想一想，再点「重玩」试试！</p>' +
+    '<p>已涂 ' + filledCount + ' / ' + totalFilled + ' 格</p>' +
+    '<div class="row"><button class="btn" id="retryBtn">重玩本关</button>' +
+    '<button class="btn ghost" id="selectBtn2">选关</button></div>';
+  $('overlay').classList.add('show');
+  $('retryBtn').addEventListener('click', function () { startLevel(levelIdx); });
+  $('selectBtn2').addEventListener('click', showLevels);
+}
+function showLevels() {
+  stopTimer();
+  $('gameScreen').classList.add('hidden');
+  $('overlay').classList.remove('show');
+  $('levelScreen').classList.remove('hidden');
+  renderLevels();
+}
+
+/* ---------- 绑定 ---------- */
+$('fillModeBtn').addEventListener('click', function () { setMode('fill'); });
+$('markModeBtn').addEventListener('click', function () { setMode('mark'); });
+$('hintBtn').addEventListener('click', useHint);
+$('clearBtn').addEventListener('click', clearBoard);
+$('backBtn').addEventListener('click', showLevels);
+$('soundBtn').addEventListener('click', function () {
+  soundOn = !soundOn;
+  this.textContent = soundOn ? '🔊' : '🔇';
+});
+renderLevels();
+</script>
+</body>
+</html>

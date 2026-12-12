@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>斗地主大作战 - 经典三人斗地主</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(180deg, #0b3d2e 0%, #14532d 55%, #166534 100%);
+    color: #f0fdf4; min-height: 100vh; touch-action: manipulation;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 10px 10px 24px; }
+  .back { display: inline-block; color: #bbf7d0; text-decoration: none; font-size: 15px; padding: 6px 2px; }
+  .back:active { opacity: .6; }
+  h1 { text-align: center; font-size: 26px; margin: 2px 0 2px; letter-spacing: 3px; }
+  .sub { text-align: center; color: #bbf7d0; font-size: 13px; margin: 0 0 10px; }
+  .hud {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center;
+    background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; font-size: 14px;
+  }
+  .hud b { color: #fde047; }
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 14px; font-size: 16px; font-weight: 700;
+    cursor: pointer; color: #14532d; background: #fde047; box-shadow: 0 3px 0 #a16207;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #a16207; }
+  .btn.ghost { background: rgba(255,255,255,.16); color: #f0fdf4; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  .btn.blue { background: #38bdf8; color: #082f49; box-shadow: 0 3px 0 #0369a1; }
+  .btn.small { padding: 8px 10px; font-size: 14px; border-radius: 10px; }
+  .btn:disabled { opacity: .35; }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .row .btn { flex: 1; }
+  .ai-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .ai-panel {
+    flex: 1; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 12px; padding: 8px 10px; min-height: 64px;
+  }
+  .ai-panel.active { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253,224,71,.5); }
+  .ai-panel .who { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; }
+  .ai-panel .role { font-size: 12px; background: rgba(255,255,255,.16); border-radius: 8px; padding: 2px 6px; }
+  .ai-panel .role.landlord { background: #f59e0b; color: #451a03; }
+  .ai-panel .cards-left { font-size: 13px; color: #bbf7d0; margin-top: 4px; }
+  .ai-panel .lastplay { margin-top: 6px; min-height: 30px; }
+  .table {
+    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 14px; padding: 10px; margin-bottom: 10px; text-align: center;
+  }
+  .table .label { font-size: 12px; color: #bbf7d0; margin-bottom: 6px; }
+  .bottom-cards { display: flex; gap: 6px; justify-content: center; min-height: 44px; }
+  .last-play-area { margin-top: 8px; min-height: 52px; }
+  .last-play-area .who { font-size: 13px; color: #fde047; margin-bottom: 4px; }
+  .log { font-size: 12px; color: #bbf7d0; min-height: 16px; margin-top: 6px; }
+  .hand-zone { margin-top: 4px; }
+  .hand-label { font-size: 13px; color: #bbf7d0; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .hand { display: flex; justify-content: center; min-height: 96px; padding-top: 16px; }
+  .card {
+    width: 52px; height: 76px; border-radius: 8px; background: #fff; color: #111;
+    border: 1px solid #94a3b8; box-shadow: 1px 2px 4px rgba(0,0,0,.4);
+    margin-left: -18px; padding: 4px 5px; cursor: pointer; user-select: none;
+    transition: transform .12s; position: relative; flex-shrink: 0;
+  }
+  .card:first-child { margin-left: 0; }
+  .card.red { color: #dc2626; }
+  .card.sel { transform: translateY(-16px); box-shadow: 0 0 0 3px #fde047, 1px 2px 4px rgba(0,0,0,.4); }
+  .card .rank { font-size: 19px; font-weight: 800; line-height: 1; text-align: left; }
+  .card .suit { font-size: 17px; line-height: 1.1; text-align: left; }
+  .card .big { position: absolute; right: 4px; bottom: 3px; font-size: 22px; opacity: .85; }
+  .card.joker { background: linear-gradient(160deg, #fef9c3, #fde68a); }
+  .card.joker .rank { font-size: 16px; }
+  .card.mini { width: 34px; height: 48px; margin-left: -10px; padding: 2px 3px; cursor: default; }
+  .card.mini:first-child { margin-left: 0; }
+  .card.mini .rank { font-size: 13px; }
+  .card.mini .suit { font-size: 11px; }
+  .card.mini .big { font-size: 15px; right: 2px; bottom: 1px; }
+  .card.mini.sel { transform: none; box-shadow: 1px 2px 4px rgba(0,0,0,.4); }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #b91c1c 0 6px, #991b1b 6px 12px);
+    border-color: #7f1d1d; color: #fecaca; cursor: default;
+  }
+  .card.back .rank { font-size: 15px; text-align: center; margin-top: 26px; }
+  .card.back.mini .rank { font-size: 11px; margin-top: 15px; }
+  .mini-row { display: inline-flex; }
+  .hint-line { font-size: 13px; color: #fde047; min-height: 18px; text-align: center; margin: 6px 0; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none;
+    align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    background: #14532d; border: 1px solid rgba(255,255,255,.25); border-radius: 16px;
+    padding: 22px 18px; max-width: 420px; width: 100%; text-align: center;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 24px; }
+  .panel p { font-size: 14px; line-height: 1.7; color: #d1fae5; margin: 6px 0 14px; }
+  .panel .row { margin-bottom: 0; }
+  .rules { font-size: 13px; line-height: 1.8; color: #bbf7d0; text-align: left; margin: 0 0 12px; }
+  .rules b { color: #fde047; }
+  .kbd-hint { font-size: 12px; color: #86efac; margin-top: 8px; }
+  @media (max-width: 380px) {
+    .card { width: 46px; height: 68px; margin-left: -20px; }
+    .card .rank { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← 回主页</a>
+  <h1>🃏 斗地主大作战</h1>
+  <p class="sub">叫地主 · 出完手牌获胜 · 炸弹翻倍</p>
+
+  <div class="hud">
+    <span>底分 <b>100</b></span>
+    <span>倍数 <b id="mult">×1</b></span>
+    <span>第 <b id="round">1</b> 局</span>
+    <span>我的积分 <b id="myScore">0</b></span>
+    <span>胜 <b id="wins">0</b>/<span id="games">0</span> 局</span>
+    <button class="btn ghost small" id="soundBtn" style="flex:0 0 auto">🔊 音效开</button>
+  </div>
+
+  <div class="ai-row">
+    <div class="ai-panel" id="panel1">
+      <div class="who"><span>🤖 阿福</span><span class="role" id="role1">农民</span></div>
+      <div class="cards-left">剩余 <b id="left1">17</b> 张 <span id="backs1"></span></div>
+      <div class="lastplay" id="play1"></div>
+    </div>
+    <div class="ai-panel" id="panel2">
+      <div class="who"><span>🐱 阿美</span><span class="role" id="role2">农民</span></div>
+      <div class="cards-left">剩余 <b id="left2">17</b> 张 <span id="backs2"></span></div>
+      <div class="lastplay" id="play2"></div>
+    </div>
+  </div>
+
+  <div class="table">
+    <div class="label">底牌</div>
+    <div class="bottom-cards" id="bottomCards"></div>
+    <div class="last-play-area">
+      <div class="who" id="lastWho">等待叫地主…</div>
+      <div id="lastPlay"></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="hand-zone">
+    <div class="hand-label"><span id="myRole">我 · 待定身份</span><span id="turnTip">轮到你叫地主</span></div>
+    <div class="hand" id="hand"></div>
+  </div>
+  <div class="hint-line" id="hintLine"></div>
+  <div class="row" id="bidRow">
+    <button class="btn" id="callBtn">叫地主</button>
+    <button class="btn ghost" id="passBidBtn">不叫</button>
+  </div>
+  <div class="row" id="playRow" style="display:none">
+    <button class="btn blue" id="hintBtn">💡 提示</button>
+    <button class="btn ghost" id="passBtn">不要</button>
+    <button class="btn" id="playBtn">出牌</button>
+  </div>
+  <div class="kbd-hint">⌨️ 键盘：← → 移动选牌光标 · 空格 选/取消 · 回车 出牌 · N 不要 · T 提示</div>
+</div>
+
+<div class="overlay show" id="bidOverlay">
+  <div class="panel">
+    <h2>🃏 斗地主</h2>
+    <p>经典三人斗地主：叫到地主拿 3 张底牌先出；农民两人配合，先出完手牌的一方获胜。炸弹、王炸翻倍，春天再翻倍！</p>
+    <div class="rules">
+      <b>牌型：</b>单张 / 对子 / 三张 / 三带一 / 三带二 / 顺子(5+张) / 连对(3+对) / 飞机(2+组三张) / 飞机带翅膀 / 四带二 / 炸弹 / 王炸<br>
+      <b>比大小：</b>同牌型同张数比大；炸弹压一切，王炸最大<br>
+      <b>操作：</b>点牌选中，再点「出牌」；「提示」自动找能出的牌
+    </div>
+    <div class="row"><button class="btn" id="startBtn">发牌开局</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overOverlay">
+  <div class="panel">
+    <h2 id="overTitle">🎉 胜利！</h2>
+    <p id="overDetail"></p>
+    <div class="row"><button class="btn" id="againBtn">再来一局</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ===== 牌 ===== */
+var SUITS = ['♠', '♥', '♣', '♦'];
+var RANK_LABEL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2', 16: '小王', 17: '大王' };
+function rankLabel(r) { return RANK_LABEL[r] || String(r); }
+function isRed(card) { return card.s === 1 || card.s === 3 || card.r >= 16; }
+function makeDeck() {
+  var d = [];
+  for (var r = 3; r <= 15; r++) for (var s = 0; s < 4; s++) d.push({ r: r, s: s });
+  d.push({ r: 16, s: 1 }); d.push({ r: 17, s: 3 });
+  return d;
+}
+function shuffle(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function sortHand(h) { h.sort(function (a, b) { return a.r - b.r || a.s - b.s; }); }
+
+/* ===== 牌型判定 ===== */
+function countByRank(cards) {
+  var m = {};
+  cards.forEach(function (c) { m[c.r] = (m[c.r] || 0) + 1; });
+  return m;
+}
+function isSeqArr(arr) {
+  for (var i = 1; i < arr.length; i++) if (arr[i] !== arr[i - 1] + 1) return false;
+  return true;
+}
+/* cards: card 对象数组。返回 {type,len,main,cards} 或 null */
+function analyzeCombo(cards) {
+  var a = analyzeComboRaw(cards);
+  if (a) a.cards = cards.slice();
+  return a;
+}
+function analyzeComboRaw(cards) {
+  if (!cards || !cards.length) return null;
+  var rs = cards.map(function (c) { return c.r; }).sort(function (a, b) { return a - b; });
+  var n = rs.length;
+  var cnt = countByRank(cards);
+  var ranks = Object.keys(cnt).map(Number).sort(function (a, b) { return a - b; });
+  var freq = ranks.map(function (r) { return cnt[r]; });
+  function rankWithCount(k) {
+    for (var i = 0; i < ranks.length; i++) if (cnt[ranks[i]] === k) return ranks[i];
+    return -1;
+  }
+  if (n === 2 && rs[0] === 16 && rs[1] === 17) return { type: 'rocket', len: 2, main: 17 };
+  if (n === 1) return { type: 'single', len: 1, main: rs[0] };
+  if (n === 2 && freq[0] === 2) return { type: 'pair', len: 2, main: rs[0] };
+  if (n === 3 && freq[0] === 3) return { type: 'triple', len: 3, main: rs[0] };
+  if (n === 4 && freq.indexOf(4) !== -1) return { type: 'bomb', len: 4, main: rankWithCount(4) };
+  if (n === 4 && freq.indexOf(3) !== -1) return { type: 'triple1', len: 4, main: rankWithCount(3) };
+  if (n === 5 && freq.indexOf(3) !== -1 && freq.indexOf(2) !== -1) return { type: 'triple2', len: 5, main: rankWithCount(3) };
+  if (n >= 5 && freq.every(function (f) { return f === 1; }) && rs[n - 1] <= 14 && isSeqArr(rs))
+    return { type: 'straight', len: n, main: rs[n - 1] };
+  if (n >= 6 && n % 2 === 0 && freq.every(function (f) { return f === 2; }) && ranks[ranks.length - 1] <= 14 && isSeqArr(ranks))
+    return { type: 'pairStraight', len: n, main: ranks[ranks.length - 1] };
+  // 飞机
+  var triRanks = ranks.filter(function (r) { return cnt[r] === 3; }).sort(function (a, b) { return a - b; });
+  if (triRanks.length >= 2) {
+    for (var k = triRanks.length; k >= 2; k--) {
+      for (var s0 = 0; s0 + k <= triRanks.length; s0++) {
+        var run = triRanks.slice(s0, s0 + k);
+        if (!isSeqArr(run) || run[run.length - 1] > 14) continue;
+        var runSet = {};
+        run.forEach(function (r) { runSet[r] = true; });
+        var wings = cards.filter(function (c) { return !runSet[c.r]; });
+        if (n === 3 * k && wings.length === 0) return { type: 'plane', len: n, main: run[run.length - 1] };
+        if (n === 4 * k && wings.length === k) {
+          var wr = wings.map(function (c) { return c.r; });
+          if (new Set(wr).size === k) return { type: 'plane1', len: n, main: run[run.length - 1] };
+        }
+        if (n === 5 * k && wings.length === 2 * k) {
+          var wc = countByRank(wings);
+          var wranks = Object.keys(wc).map(Number);
+          if (wranks.length === k && wranks.every(function (r) { return wc[r] === 2; }))
+            return { type: 'plane2', len: n, main: run[run.length - 1] };
+        }
+      }
+    }
+  }
+  if (n === 6 && freq.indexOf(4) !== -1) {
+    var rest = cards.filter(function (c) { return c.r !== rankWithCount(4); });
+    if (rest.length === 2 && rest[0].r !== rest[1].r) return { type: 'four2', len: 6, main: rankWithCount(4) };
+  }
+  if (n === 8 && freq.indexOf(4) !== -1 && freq.filter(function (f) { return f === 2; }).length === 2)
+    return { type: 'four2p', len: 8, main: rankWithCount(4) };
+  return null;
+}
+var TYPE_NAME = {
+  single: '单张', pair: '对子', triple: '三张', triple1: '三带一', triple2: '三带二',
+  straight: '顺子', pairStraight: '连对', plane: '飞机', plane1: '飞机带翅', plane2: '飞机带对',
+  four2: '四带二', four2p: '四带二对', bomb: '炸弹', rocket: '王炸'
+};
+function canBeat(a, b) {
+  if (!b) return true;
+  if (a.type === 'rocket') return true;
+  if (b.type === 'rocket') return false;
+  if (a.type === 'bomb') return b.type !== 'bomb' || a.main > b.main;
+  if (b.type === 'bomb') return false;
+  return a.type === b.type && a.len === b.len && a.main > b.main;
+}
+/* 枚举手牌中所有合法牌型 */
+function findPlays(hand) {
+  var plays = [];
+  var cnt = countByRank(hand);
+  var ranks = Object.keys(cnt).map(Number).sort(function (a, b) { return a - b; });
+  function cardsOf(r, n) {
+    var out = [];
+    for (var i = 0; i < hand.length && out.length < n; i++) if (hand[i].r === r) out.push(hand[i]);
+    return out;
+  }
+  function push(cards) {
+    var a = analyzeCombo(cards);
+    if (a) { a.cards = cards.slice(); plays.push(a); }
+  }
+  if (cnt[16] && cnt[17]) push(cardsOf(16, 1).concat(cardsOf(17, 1)));
+  ranks.forEach(function (r) {
+    push(cardsOf(r, 1));
+    if (cnt[r] >= 2) push(cardsOf(r, 2));
+    if (cnt[r] >= 3) push(cardsOf(r, 3));
+    if (cnt[r] === 4) push(cardsOf(r, 4));
+  });
+  // 顺子
+  for (var len = 5; len <= 12; len++) {
+    for (var st = 3; st + len - 1 <= 14; st++) {
+      var ok = true, cs = [];
+      for (var q = 0; q < len; q++) { if (!cnt[st + q]) { ok = false; break; } cs.push(cardsOf(st + q, 1)[0]); }
+      if (ok) push(cs);
+    }
+  }
+  // 连对
+  for (var k = 3; k <= 8; k++) {
+    for (var st2 = 3; st2 + k - 1 <= 14; st2++) {
+      var ok2 = true, cs2 = [];
+      for (var q2 = 0; q2 < k; q2++) { if ((cnt[st2 + q2] || 0) < 2) { ok2 = false; break; } cs2 = cs2.concat(cardsOf(st2 + q2, 2)); }
+      if (ok2) push(cs2);
+    }
+  }
+  // 飞机及带翅
+  var triRanks = ranks.filter(function (r) { return cnt[r] === 3; }).sort(function (a, b) { return a - b; });
+  for (var pk = 2; pk <= triRanks.length; pk++) {
+    for (var s0 = 0; s0 + pk <= triRanks.length; s0++) {
+      var run = triRanks.slice(s0, s0 + pk);
+      if (!isSeqArr(run) || run[run.length - 1] > 14) continue;
+      var base = [];
+      run.forEach(function (r) { base = base.concat(cardsOf(r, 3)); });
+      push(base);
+      var others = hand.filter(function (c) { return run.indexOf(c.r) === -1; });
+      var singleRanks = Object.keys(countByRank(others)).map(Number);
+      if (others.length >= pk && singleRanks.length >= pk) {
+        var wing1 = [];
+        for (var wi = 0; wi < pk; wi++) wing1.push(cardsOf(singleRanks[wi], 1)[0]);
+        push(base.concat(wing1));
+      }
+      var pairRanks = ranks.filter(function (r) { return run.indexOf(r) === -1 && cnt[r] >= 2; });
+      if (pairRanks.length >= pk) {
+        var wing2 = [];
+        for (var wj = 0; wj < pk; wj++) wing2 = wing2.concat(cardsOf(pairRanks[wj], 2));
+        push(base.concat(wing2));
+      }
+    }
+  }
+  // 三带一 / 三带二
+  ranks.forEach(function (r) {
+    if (cnt[r] < 3) return;
+    var t = cardsOf(r, 3);
+    ranks.forEach(function (r2) {
+      if (r2 === r) return;
+      push(t.concat(cardsOf(r2, 1)));
+      if (cnt[r2] >= 2) push(t.concat(cardsOf(r2, 2)));
+    });
+  });
+  // 四带二 / 四带二对
+  ranks.forEach(function (r) {
+    if (cnt[r] !== 4) return;
+    var f = cardsOf(r, 4);
+    var oranks = ranks.filter(function (x) { return x !== r; });
+    for (var i = 0; i < oranks.length; i++) for (var j = i + 1; j < oranks.length; j++)
+      push(f.concat(cardsOf(oranks[i], 1), cardsOf(oranks[j], 1)));
+    var pranks = oranks.filter(function (x) { return cnt[x] >= 2; });
+    for (var a2 = 0; a2 < pranks.length; a2++) for (var b2 = a2 + 1; b2 < pranks.length; b2++)
+      push(f.concat(cardsOf(pranks[a2], 2), cardsOf(pranks[b2], 2)));
+  });
+  return plays;
+}
+function smallestBeat(hand, last) {
+  var cands = findPlays(hand).filter(function (p) { return canBeat(p, last); });
+  if (!cands.length) return null;
+  cands.sort(function (a, b) {
+    if (a.type === 'bomb' && b.type !== 'bomb') return 1;
+    if (b.type === 'bomb' && a.type !== 'bomb') return -1;
+    if (a.main !== b.main) return a.main - b.main;
+    return a.cards.length - b.cards.length;
+  });
+  return cands[0];
+}
+function chooseLead(hand) {
+  var plays = findPlays(hand);
+  var straights = plays.filter(function (p) { return (p.type === 'straight' || p.type === 'plane' || p.type === 'pairStraight') && p.main <= 10; });
+  if (straights.length) {
+    straights.sort(function (a, b) { return b.cards.length - a.cards.length || a.main - b.main; });
+    return straights[0];
+  }
+  var order = { single: 0, pair: 1, triple: 2, straight: 3, triple1: 4, triple2: 5, plane: 6, pairStraight: 7, plane1: 8, plane2: 9, four2: 10, four2p: 11, bomb: 12, rocket: 13 };
+  plays.sort(function (a, b) {
+    if (a.main !== b.main) return a.main - b.main;
+    return (order[a.type] || 0) - (order[b.type] || 0);
+  });
+  return plays[0] || null;
+}
+
+/* ===== 音效 ===== */
+var audioCtx = null, soundOn = true;
+function beep(freq, dur) {
+  if (!soundOn) return;
+  try {
+    if (!window.AudioContext && !window.webkitAudioContext) return;
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 静默 */ }
+}
+
+/* ===== 游戏状态 ===== */
+var G = {
+  phase: 'idle', // idle | bidding | playing | over
+  hands: [[], [], []], // 0=玩家, 1=阿福, 2=阿美
+  bottom: [],
+  landlord: -1,
+  turn: 0,
+  lastPlay: null, // {player, combo}
+  lastPlayer: -1,
+  passes: 0,
+  selected: [],
+  cursor: 0,
+  bombs: 0,
+  landlordPlays: 0,
+  farmerPlays: 0,
+  round: 1,
+  myScore: 0, wins: 0, games: 0,
+  bidTurn: 0,
+  aiTimer: null
+};
+var NAMES = ['我', '阿福', '阿美'];
+try {
+  var saved = JSON.parse(localStorage.getItem('ddz_records') || '{}');
+  G.myScore = saved.myScore || 0; G.wins = saved.wins || 0; G.games = saved.games || 0;
+} catch (e) { /* 忽略 */ }
+function saveRecords() {
+  try { localStorage.setItem('ddz_records', JSON.stringify({ myScore: G.myScore, wins: G.wins, games: G.games })); } catch (e) { /* 忽略 */ }
+}
+
+/* ===== DOM ===== */
+var $ = function (id) { return document.getElementById(id); };
+function cardEl(card, mini) {
+  var el = document.createElement('div');
+  el.className = 'card' + (isRed(card) ? ' red' : '') + (mini ? ' mini' : '') + (card.r >= 16 ? ' joker' : '');
+  el.innerHTML = '<div class="rank">' + rankLabel(card.r) + '</div><div class="suit">' +
+    (card.r >= 16 ? (card.r === 16 ? '🃏' : '👑') : SUITS[card.s]) + '</div><div class="big">' +
+    (card.r >= 16 ? '' : SUITS[card.s]) + '</div>';
+  return el;
+}
+function backEl(mini) {
+  var el = document.createElement('div');
+  el.className = 'card back' + (mini ? ' mini' : '');
+  el.innerHTML = '<div class="rank">🃏</div>';
+  return el;
+}
+function renderAll() {
+  $('mult').textContent = '×' + currentMult();
+  $('round').textContent = G.round;
+  $('myScore').textContent = G.myScore;
+  $('wins').textContent = G.wins;
+  $('games').textContent = G.games;
+  // AI 面板
+  for (var ai = 1; ai <= 2; ai++) {
+    $('left' + ai).textContent = G.hands[ai].length;
+    $('role' + ai).textContent = G.landlord === -1 ? '待定' : (G.landlord === ai ? '👑 地主' : '🌾 农民');
+    $('role' + ai).className = 'role' + (G.landlord === ai ? ' landlord' : '');
+    $('panel' + ai).classList.toggle('active', G.phase === 'playing' && G.turn === ai);
+    var backs = $('backs' + ai); backs.innerHTML = '';
+    var n = Math.min(G.hands[ai].length, 5);
+    for (var b = 0; b < n; b++) backs.appendChild(backEl(true));
+  }
+  // 底牌
+  var bc = $('bottomCards'); bc.innerHTML = '';
+  if (G.bottom.length) {
+    G.bottom.forEach(function (c) { bc.appendChild(cardEl(c, true)); });
+  } else { bc.innerHTML = '<span style="color:#86efac;font-size:13px">发牌后亮出</span>'; }
+  // 上家出牌
+  var lp = $('lastPlay'); lp.innerHTML = '';
+  if (G.lastPlay) {
+    $('lastWho').textContent = NAMES[G.lastPlay.player] + ' 出了 ' + TYPE_NAME[G.lastPlay.combo.type] + '：';
+    var row = document.createElement('div'); row.className = 'mini-row';
+    G.lastPlay.combo.cards.forEach(function (c) { row.appendChild(cardEl(c, true)); });
+    lp.appendChild(row);
+  } else {
+    $('lastWho').textContent = G.phase === 'playing' ? '轮到 ' + NAMES[G.turn] + ' 出牌' : '等待叫地主…';
+  }
+  // 玩家手牌
+  var handEl = $('hand'); handEl.innerHTML = '';
+  G.hands[0].forEach(function (c, i) {
+    var el = cardEl(c, false);
+    if (G.selected.indexOf(i) !== -1) el.classList.add('sel');
+    el.addEventListener('click', function () { toggleSelect(i); });
+    handEl.appendChild(el);
+  });
+  $('myRole').textContent = '我 · ' + (G.landlord === -1 ? '待定身份' : (G.landlord === 0 ? '👑 地主' : '🌾 农民'));
+  $('turnTip').textContent = G.phase === 'bidding' ? '轮到你叫地主' :
+    G.phase === 'playing' ? (G.turn === 0 ? '轮到你出牌' : '等 ' + NAMES[G.turn] + ' 出牌…') : '';
+  $('bidRow').style.display = G.phase === 'bidding' && G.bidTurn === 0 ? 'flex' : 'none';
+  $('playRow').style.display = G.phase === 'playing' && G.turn === 0 ? 'flex' : 'none';
+  $('passBtn').disabled = !G.lastPlay;
+  updateHintLine();
+}
+function log(msg) { $('log').textContent = msg; }
+function currentMult() {
+  var m = Math.pow(2, G.bombs);
+  if (isSpring()) m *= 2;
+  return m;
+}
+function isSpring() {
+  if (G.phase !== 'over') return false;
+  if (G.landlordPlays === 0) return false;
+  var landlordWon = G.hands[G.landlord].length === 0;
+  if (landlordWon) return G.farmerPlays === 0;
+  return G.landlordPlays === 1;
+}
+function updateHintLine() {
+  var line = $('hintLine');
+  if (G.phase !== 'playing' || G.turn !== 0) { line.textContent = ''; return; }
+  if (!G.selected.length) {
+    line.textContent = G.lastPlay ? '点选手牌，压过 ' + NAMES[G.lastPlay.player] + ' 的' + TYPE_NAME[G.lastPlay.combo.type] + '，或点「不要」' : '点选手牌出牌';
+    return;
+  }
+  var cards = G.selected.map(function (i) { return G.hands[0][i]; });
+  var a = analyzeCombo(cards);
+  if (!a) { line.textContent = '❌ 不是合法牌型'; return; }
+  if (G.lastPlay && !canBeat(a, G.lastPlay.combo)) { line.textContent = '❌ ' + TYPE_NAME[a.type] + '压不过对方'; return; }
+  line.textContent = '✅ ' + TYPE_NAME[a.type] + '，可以出';
+}
+function toggleSelect(i) {
+  if (G.phase !== 'playing' || G.turn !== 0) return;
+  var k = G.selected.indexOf(i);
+  if (k === -1) G.selected.push(i); else G.selected.splice(k, 1);
+  G.cursor = i;
+  beep(600, 0.05);
+  renderAll();
+}
+function removeCards(player, cards) {
+  cards.forEach(function (c) {
+    var idx = G.hands[player].indexOf(c);
+    if (idx !== -1) G.hands[player].splice(idx, 1);
+  });
+}
+function doPlay(player, combo) {
+  removeCards(player, combo.cards);
+  G.lastPlay = { player: player, combo: combo };
+  G.lastPlayer = player;
+  G.passes = 0;
+  if (combo.type === 'bomb' || combo.type === 'rocket') G.bombs++;
+  if (player === G.landlord) G.landlordPlays++; else G.farmerPlays++;
+  var el = $('play' + player);
+  if (player > 0 && el) {
+    el.innerHTML = '';
+    var row = document.createElement('div'); row.className = 'mini-row';
+    combo.cards.forEach(function (c) { row.appendChild(cardEl(c, true)); });
+    el.appendChild(row);
+  }
+  if (player === 0) { G.selected = []; }
+  log(NAMES[player] + ' 出了 ' + TYPE_NAME[combo.type] + '（' + combo.cards.length + ' 张）');
+  beep(combo.type === 'bomb' || combo.type === 'rocket' ? 180 : 520, 0.12);
+  if (G.hands[player].length === 0) { endGame(player); return; }
+  advanceTurn();
+}
+function doPass(player) {
+  G.passes++;
+  log(NAMES[player] + ' 不要');
+  beep(300, 0.06);
+  if (G.passes >= 2) {
+    G.lastPlay = null;
+    G.passes = 0;
+    G.turn = G.lastPlayer;
+    log(NAMES[G.lastPlayer] + ' 重新出牌');
+  } else {
+    G.turn = (player + 1) % 3;
+  }
+  scheduleAi();
+  renderAll();
+}
+function advanceTurn() {
+  G.turn = (G.turn + 1) % 3;
+  scheduleAi();
+  renderAll();
+}
+function scheduleAi() {
+  clearTimeout(G.aiTimer);
+  if (G.phase !== 'playing') return;
+  if (G.turn === 0) { renderAll(); return; }
+  G.aiTimer = setTimeout(function () { aiTakeTurn(G.turn); }, 650);
+}
+function partnerOf(player) {
+  if (player === G.landlord) return -1;
+  return player === 1 ? 2 : 1; // 两位农民互为队友；玩家是农民时队友是另一位 AI
+}
+function aiTakeTurn(ai) {
+  if (G.phase !== 'playing' || G.turn !== ai) return;
+  var hand = G.hands[ai];
+  var last = G.lastPlay;
+  var isLead = !last;
+  var partner = partnerOf(ai);
+  // 队友出的牌：除非能直接出完，否则不压
+  if (!isLead && last && last.player === partner) {
+    var winPlay = findPlays(hand).filter(function (p) { return canBeat(p, last.combo) && p.cards.length === hand.length; })[0];
+    if (winPlay) { doPlay(ai, winPlay); return; }
+    doPass(ai); return;
+  }
+  var play = null;
+  if (isLead) {
+    play = chooseLead(hand);
+  } else {
+    play = smallestBeat(hand, last.combo);
+    if (play && (play.type === 'bomb' || play.type === 'rocket')) {
+      var remain = hand.length - play.cards.length;
+      if (remain > 5) play = null; // 炸弹留着，不轻易拆
+    }
+  }
+  if (play) doPlay(ai, play); else doPass(ai);
+}
+function aiBidScore(hand) {
+  var s = 0;
+  var cnt = countByRank(hand);
+  if (cnt[17]) s += 4;
+  if (cnt[16]) s += 4;
+  if (cnt[15]) s += 2 * cnt[15];
+  if (cnt[14]) s += cnt[14];
+  Object.keys(cnt).forEach(function (r) { if (cnt[r] === 4) s += 3; });
+  return s;
+}
+function finishBidding(landlord) {
+  G.landlord = landlord;
+  G.phase = 'playing';
+  G.hands[landlord] = G.hands[landlord].concat(G.bottom);
+  sortHand(G.hands[landlord]);
+  G.turn = landlord;
+  log('👑 ' + NAMES[landlord] + ' 成为地主，拿到底牌，先出牌');
+  beep(700, 0.15);
+  scheduleAi();
+  renderAll();
+}
+function startBidding() {
+  var deck = shuffle(makeDeck());
+  G.hands = [deck.slice(0, 17), deck.slice(17, 34), deck.slice(34, 51)];
+  G.bottom = deck.slice(51, 54);
+  G.hands.forEach(sortHand);
+  sortHand(G.bottom);
+  G.phase = 'bidding';
+  G.bidTurn = 0;
+  G.landlord = -1;
+  G.lastPlay = null; G.lastPlayer = -1; G.passes = 0;
+  G.selected = []; G.bombs = 0; G.landlordPlays = 0; G.farmerPlays = 0;
+  $('play1').innerHTML = ''; $('play2').innerHTML = '';
+  log('发牌完毕，轮到你叫地主');
+  renderAll();
+}
+function aiBidStep() {
+  var ai = G.bidTurn;
+  if (G.phase !== 'bidding') return;
+  var score = aiBidScore(G.hands[ai]);
+  var threshold = ai === 1 ? 9 : 10;
+  if (score >= threshold) {
+    log(NAMES[ai] + ' 叫了地主');
+    finishBidding(ai);
+  } else {
+    log(NAMES[ai] + ' 不叫');
+    if (ai === 1) {
+      G.bidTurn = 2;
+      renderAll();
+      setTimeout(aiBidStep, 700);
+    } else {
+      log('无人叫地主，重新发牌…');
+      setTimeout(function () { startBidding(); }, 900);
+    }
+  }
+  renderAll();
+}
+function endGame(winner) {
+  G.phase = 'over';
+  clearTimeout(G.aiTimer);
+  G.games++;
+  var landlordWon = winner === G.landlord;
+  var playerIsLandlord = G.landlord === 0;
+  var playerWon = (playerIsLandlord && landlordWon) || (!playerIsLandlord && !landlordWon);
+  var mult = currentMult();
+  var delta = playerIsLandlord ? (playerWon ? 100 * mult : -100 * mult) : (playerWon ? 50 * mult : -50 * mult);
+  G.myScore += delta;
+  if (playerWon) G.wins++;
+  saveRecords();
+  var spring = isSpring();
+  $('overTitle').textContent = playerWon ? '🎉 胜利！' : '😢 失败了';
+  $('overDetail').innerHTML =
+    (landlordWon ? '👑 地主 ' + NAMES[G.landlord] + ' 先出完了牌' : '🌾 农民配合获胜，先出完了牌') +
+    '<br>本局倍数 ×' + mult + '（炸弹 ' + G.bombs + ' 个' + (spring ? '，春天翻倍' : '') + '）' +
+    '<br>我的积分 ' + (delta >= 0 ? '+' : '') + delta + '，总积分 ' + G.myScore +
+    '<br>战绩：胜 ' + G.wins + ' / ' + G.games + ' 局';
+  $('overOverlay').classList.add('show');
+  beep(playerWon ? 880 : 220, 0.3);
+  renderAll();
+}
+function newRound() {
+  G.round++;
+  $('overOverlay').classList.remove('show');
+  startBidding();
+}
+
+/* ===== 玩家操作 ===== */
+$('startBtn').addEventListener('click', function () {
+  $('bidOverlay').classList.remove('show');
+  startBidding();
+});
+$('callBtn').addEventListener('click', function () {
+  if (G.phase !== 'bidding' || G.bidTurn !== 0) return;
+  log('你叫了地主');
+  finishBidding(0);
+});
+$('passBidBtn').addEventListener('click', function () {
+  if (G.phase !== 'bidding' || G.bidTurn !== 0) return;
+  log('你不叫');
+  G.bidTurn = 1;
+  renderAll();
+  setTimeout(aiBidStep, 700);
+});
+$('playBtn').addEventListener('click', function () {
+  if (G.phase !== 'playing' || G.turn !== 0) return;
+  var cards = G.selected.map(function (i) { return G.hands[0][i]; });
+  var a = analyzeCombo(cards);
+  if (!a) return;
+  if (G.lastPlay && !canBeat(a, G.lastPlay.combo)) return;
+  doPlay(0, a);
+});
+$('passBtn').addEventListener('click', function () {
+  if (G.phase !== 'playing' || G.turn !== 0 || !G.lastPlay) return;
+  G.selected = [];
+  doPass(0);
+});
+$('hintBtn').addEventListener('click', function () {
+  if (G.phase !== 'playing' || G.turn !== 0) return;
+  var play = G.lastPlay ? smallestBeat(G.hands[0], G.lastPlay.combo) : chooseLead(G.hands[0]);
+  if (!play) { log('没有能出的牌，点「不要」'); return; }
+  G.selected = [];
+  play.cards.forEach(function (c) {
+    var idx = G.hands[0].indexOf(c);
+    if (idx !== -1) G.selected.push(idx);
+  });
+  beep(700, 0.06);
+  renderAll();
+});
+$('againBtn').addEventListener('click', newRound);
+$('soundBtn').addEventListener('click', function () {
+  soundOn = !soundOn;
+  $('soundBtn').textContent = soundOn ? '🔊 音效开' : '🔇 音效关';
+});
+document.addEventListener('keydown', function (e) {
+  if (G.phase === 'playing' && G.turn === 0) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      var n = G.hands[0].length;
+      if (!n) return;
+      G.cursor = (G.cursor + (e.key === 'ArrowRight' ? 1 : -1) + n) % n;
+      var k = G.selected.indexOf(G.cursor);
+      if (k === -1) G.selected.push(G.cursor); else G.selected.splice(k, 1);
+      renderAll();
+      e.preventDefault();
+    } else if (e.key === ' ') { toggleSelect(G.cursor); e.preventDefault(); }
+    else if (e.key === 'Enter') { $('playBtn').click(); }
+    else if (e.key === 'n' || e.key === 'N') { $('passBtn').click(); }
+    else if (e.key === 't' || e.key === 'T') { $('hintBtn').click(); }
+  }
+});
+renderAll();
+/* 测试钩子 */
+window.__dd = {
+  G: G, analyzeCombo: analyzeCombo, canBeat: canBeat, findPlays: findPlays,
+  smallestBeat: smallestBeat, chooseLead: chooseLead, startBidding: startBidding,
+  finishBidding: finishBidding, aiTakeTurn: aiTakeTurn, doPlay: doPlay, doPass: doPass,
+  newRound: newRound, makeDeck: makeDeck
+};
+</script>
+</body>
+</html>

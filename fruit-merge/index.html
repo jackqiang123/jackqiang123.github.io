@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>合成大西瓜 · 游戏小站</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,#fff7e6 0%,#ffe9c9 45%,#ffd9a8 100%);
+    color:#4a2c14; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .topbar { width:100%; max-width:480px; display:flex; align-items:center; justify-content:space-between; padding:10px 14px 0; }
+  .back { color:#b06a1e; text-decoration:none; font-size:16px; font-weight:700; padding:8px 4px; }
+  .back:active { opacity:.6; }
+  .sound-btn { border:2px solid #e8a94f; background:#fff; color:#b06a1e; border-radius:20px; font-size:14px; font-weight:700; padding:6px 14px; cursor:pointer; }
+  h1 { font-size:26px; letter-spacing:2px; margin:2px 0 0; text-align:center; }
+  h1 .melon { font-size:30px; }
+  .sub { font-size:13px; color:#a06a2c; text-align:center; margin:2px 0 8px; }
+  .hud { width:100%; max-width:480px; display:flex; gap:8px; padding:0 14px; }
+  .hud .box { flex:1; background:#fff; border:2px solid #f2c078; border-radius:14px; padding:6px 4px; text-align:center; box-shadow:0 2px 0 #f2c078; }
+  .hud .label { font-size:11px; color:#b07a35; }
+  .hud .value { font-size:20px; font-weight:900; line-height:1.15; }
+  .hud .value small { font-size:12px; color:#b07a35; font-weight:700; }
+  .stage-wrap { position:relative; width:100%; max-width:480px; padding:8px 14px 0; }
+  canvas#game { display:block; width:100%; height:auto; border-radius:18px; box-shadow:0 6px 18px rgba(160,90,0,.25); background:#fff3d6; touch-action:none; }
+  .next-row { display:flex; align-items:center; justify-content:center; gap:10px; margin:8px 0 0; font-size:14px; font-weight:700; color:#8a5a1e; }
+  #nextCanvas { background:#fff; border:2px solid #f2c078; border-radius:50%; }
+  .controls { width:100%; max-width:480px; display:flex; gap:8px; padding:10px 14px 4px; }
+  .btn { flex:1; border:none; border-radius:14px; padding:13px 0; font-size:17px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .btn:active { transform:scale(.97); }
+  .btn-drop { background:linear-gradient(180deg,#ff9a3d,#f97b0e); color:#fff; box-shadow:0 4px 0 #c85e00; flex:1.6; }
+  .btn-move { background:#fff; color:#b06a1e; border:2px solid #e8a94f; box-shadow:0 3px 0 #e8a94f; }
+  .btn-ghost { background:#fff; color:#8a5a1e; border:2px solid #e8c48f; }
+  .btn-row2 { width:100%; max-width:480px; display:flex; gap:8px; padding:6px 14px 0; }
+  .btn-row2 .btn { padding:10px 0; font-size:15px; }
+  .hint { font-size:12.5px; color:#a06a2c; text-align:center; padding:8px 18px 16px; line-height:1.6; }
+  .overlay { position:fixed; inset:0; background:rgba(74,44,20,.55); display:none; align-items:center; justify-content:center; z-index:20; padding:20px; }
+  .overlay.show { display:flex; }
+  .panel { background:#fffaf0; border-radius:22px; padding:26px 22px; width:100%; max-width:360px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.3); }
+  .panel h2 { font-size:24px; margin-bottom:8px; }
+  .panel p { font-size:14.5px; line-height:1.8; color:#6b4423; margin-bottom:6px; }
+  .panel .big { font-size:40px; font-weight:900; color:#f97b0e; }
+  .panel .stars { font-size:30px; letter-spacing:4px; margin:4px 0 10px; }
+  .panel .btn { width:100%; margin-top:10px; }
+  .fruit-row { font-size:26px; letter-spacing:2px; margin:6px 0 2px; }
+  .fruit-chain { font-size:12px; color:#a06a2c; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="sound-btn" id="soundBtn">🔊 音效开</button>
+  </div>
+  <h1><span class="melon">🍉</span> 合成大西瓜</h1>
+  <p class="sub">相同水果碰到一起就会合成更大的水果，合出大西瓜！</p>
+
+  <div class="hud">
+    <div class="box"><div class="label">分数</div><div class="value" id="scoreVal">0</div></div>
+    <div class="box"><div class="label">最高分</div><div class="value" id="bestVal">0</div></div>
+    <div class="box"><div class="label">西瓜</div><div class="value" id="melonVal">0 <small>个</small></div></div>
+    <div class="box"><div class="label">已投放</div><div class="value" id="dropVal">0</div></div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="game" width="360" height="560"></canvas>
+  </div>
+
+  <div class="next-row">下一个：<canvas id="nextCanvas" width="56" height="56"></canvas><span id="nextName">樱桃</span></div>
+
+  <div class="controls">
+    <button class="btn btn-move" id="leftBtn">◀ 左移</button>
+    <button class="btn btn-drop" id="dropBtn">⬇ 投放</button>
+    <button class="btn btn-move" id="rightBtn">右移 ▶</button>
+  </div>
+  <div class="btn-row2">
+    <button class="btn btn-ghost" id="pauseBtn">⏸ 暂停</button>
+    <button class="btn btn-ghost" id="restartBtn">↻ 重新开始</button>
+  </div>
+
+  <p class="hint">玩法：拖动或按住画面移动水果，松手投放；← → / A D 移动，↓ / 空格投放。水果堆过红线 1.2 秒就结束。合成链：樱桃 → 草莓 → 葡萄 → 橘子 → 柿子 → 苹果 → 梨 → 桃子 → 菠萝 → 哈密瓜 → 西瓜。</p>
+
+  <div class="overlay show" id="startOverlay">
+    <div class="panel">
+      <h2>🍉 合成大西瓜</h2>
+      <div class="fruit-row">🍒🍓🍇🍊🍎🍐🍑🍍🍈🍉</div>
+      <p>拖动瞄准，松手投放水果。<br>两个相同的水果碰到一起，<br>就会合成一个更大的水果！</p>
+      <p class="fruit-chain">樱桃 → 草莓 → 葡萄 → 橘子 → 柿子<br>→ 苹果 → 梨 → 桃子 → 菠萝 → 哈密瓜 → 西瓜</p>
+      <p>⚠️ 水果堆过顶部红线 1.2 秒，游戏结束。<br>两个西瓜相遇会一起消失，得 200 分奖励！</p>
+      <button class="btn btn-drop" id="startBtn">开始游戏</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overOverlay">
+    <div class="panel">
+      <h2 id="overTitle">游戏结束</h2>
+      <div class="stars" id="overStars">⭐⭐⭐</div>
+      <div class="big" id="overScore">0 分</div>
+      <p id="overDetail">合出 0 个西瓜 · 投放 0 次</p>
+      <p id="overBest">最高分：0</p>
+      <button class="btn btn-drop" id="againBtn">再来一局</button>
+      <button class="btn btn-ghost" id="backBtn" style="width:100%;margin-top:10px;">回主页看看</button>
+    </div>
+  </div>
+
+<script>
+'use strict';
+/* 合成大西瓜：圆形物理 + 相同合成。单文件、零依赖。 */
+var W = 360, H = 560;
+var LINE_Y = 92;          // 危险线
+var SPAWN_Y = 46;         // 投放水果悬停高度
+var GRAV = 1500;          // 重力 px/s^2
+var DROP_COOLDOWN = 0.45; // 两次投放间隔（秒）
+var OVER_LIMIT = 1.2;     // 超线判负时间（秒）
+var WALL_E = 0.25, FRUIT_E = 0.12;
+
+var FRUITS = [
+  { name:'樱桃', r:14, c1:'#ff5b5b', c2:'#c81e1e', score:1,  face:true,  stem:'cherry' },
+  { name:'草莓', r:20, c1:'#ff6b8a', c2:'#d81b4c', score:3,  face:true,  stem:'leaf' },
+  { name:'葡萄', r:28, c1:'#a55eea', c2:'#6c2bd9', score:6,  face:true,  stem:'leaf' },
+  { name:'橘子', r:36, c1:'#ffa51f', c2:'#f07b00', score:10, face:true,  stem:'leaf' },
+  { name:'柿子', r:44, c1:'#ff7a45', c2:'#e8541a', score:15, face:true,  stem:'leaf' },
+  { name:'苹果', r:54, c1:'#ff4d4d', c2:'#c81e1e', score:21, face:true,  stem:'leaf' },
+  { name:'梨',   r:64, c1:'#ffd94d', c2:'#e0a800', score:28, face:true,  stem:'leaf' },
+  { name:'桃子', r:76, c1:'#ffb3c2', c2:'#f27d9d', score:36, face:true,  stem:'leaf' },
+  { name:'菠萝', r:88, c1:'#ffd23e', c2:'#e0a800', score:45, face:true,  stem:'crown' },
+  { name:'哈密瓜', r:102, c1:'#b5e048', c2:'#7fb32a', score:55, face:true, stem:'stripe' },
+  { name:'西瓜', r:118, c1:'#3cb54a', c2:'#1e7d32', score:66, face:true, stem:'stripe' }
+];
+var MAX_TIER = FRUITS.length - 1;
+
+var G = {
+  state:'ready', // ready | playing | paused | over
+  fruits:[], particles:[],
+  aimX: W / 2, nextTier:0, currentTier:0,
+  score:0, best:0, melons:0, drops:0,
+  cooldown:0, time:0, overFruit:null,
+  sound:true, shake:0
+};
+try { G.best = parseInt(localStorage.getItem('fruitMergeBest') || '0', 10) || 0; } catch (e) {}
+
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var nextCanvas = document.getElementById('nextCanvas');
+var nctx = nextCanvas.getContext('2d');
+var scoreVal = document.getElementById('scoreVal');
+var bestVal = document.getElementById('bestVal');
+var melonVal = document.getElementById('melonVal');
+var dropVal = document.getElementById('dropVal');
+var nextName = document.getElementById('nextName');
+
+function randTier() { return Math.floor(Math.random() * 5); } // 只出前 5 种
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+function newFruit(tier, x, y) {
+  return { tier:tier, x:x, y:y, vx:0, vy:0, r:FRUITS[tier].r,
+           born:G.time, over:0, id:Math.random().toString(36).slice(2) };
+}
+
+function reset() {
+  G.fruits = []; G.particles = [];
+  G.score = 0; G.melons = 0; G.drops = 0; G.cooldown = 0; G.time = 0;
+  G.overFruit = null; G.shake = 0; G.aimX = W / 2;
+  G.nextTier = randTier(); G.currentTier = randTier();
+  updateHUD(); drawNext();
+}
+function start() {
+  reset();
+  G.state = 'playing';
+  document.getElementById('startOverlay').classList.remove('show');
+  document.getElementById('overOverlay').classList.remove('show');
+  document.getElementById('pauseBtn').textContent = '⏸ 暂停';
+}
+function gameOver() {
+  if (G.state !== 'playing') return;
+  G.state = 'over';
+  if (G.score > G.best) {
+    G.best = G.score;
+    try { localStorage.setItem('fruitMergeBest', String(G.best)); } catch (e) {}
+  }
+  var stars = G.score >= 800 ? 3 : (G.score >= 400 ? 2 : (G.score >= 150 ? 1 : 0));
+  document.getElementById('overStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  document.getElementById('overScore').textContent = G.score + ' 分';
+  document.getElementById('overDetail').textContent = '合出 ' + G.melons + ' 个西瓜 · 投放 ' + G.drops + ' 次';
+  document.getElementById('overBest').textContent = '最高分：' + G.best + (G.score >= G.best && G.score > 0 ? ' 🎉 新纪录！' : '');
+  document.getElementById('overOverlay').classList.add('show');
+  updateHUD();
+  playTone(160, 0.4, 'sawtooth', 0.12);
+}
+function togglePause() {
+  if (G.state === 'playing') { G.state = 'paused'; document.getElementById('pauseBtn').textContent = '▶ 继续'; }
+  else if (G.state === 'paused') { G.state = 'playing'; document.getElementById('pauseBtn').textContent = '⏸ 暂停'; }
+}
+
+function updateHUD() {
+  scoreVal.textContent = G.score;
+  bestVal.textContent = G.best;
+  melonVal.innerHTML = G.melons + ' <small>个</small>';
+  dropVal.textContent = G.drops;
+}
+
+/* ---------- 音效 ---------- */
+var AC = null;
+function ac() {
+  if (!G.sound) return null;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  } catch (e) { return null; }
+}
+function playTone(freq, dur, type, vol) {
+  var c = ac(); if (!c) return;
+  try {
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + dur);
+  } catch (e) {}
+}
+function mergeSound(tier) { playTone(300 + tier * 55, 0.16, 'sine', 0.1); }
+function dropSound() { playTone(220, 0.08, 'triangle', 0.06); }
+
+/* ---------- 投放 ---------- */
+function setAim(clientX) {
+  var rect = canvas.getBoundingClientRect();
+  var scale = W / rect.width;
+  var x = (clientX - rect.left) * scale;
+  var r = FRUITS[G.currentTier].r;
+  G.aimX = clamp(x, r + 2, W - r - 2);
+}
+function dropCurrent() {
+  if (G.state !== 'playing' || G.cooldown > 0) return false;
+  var t = G.currentTier;
+  var f = newFruit(t, G.aimX, SPAWN_Y);
+  f.vy = 30;
+  G.fruits.push(f);
+  G.drops++;
+  G.currentTier = G.nextTier;
+  G.nextTier = randTier();
+  G.cooldown = DROP_COOLDOWN;
+  updateHUD(); drawNext(); dropSound();
+  return true;
+}
+function dropAt(x) { G.aimX = clamp(x, FRUITS[G.currentTier].r + 2, W - FRUITS[G.currentTier].r - 2); return dropCurrent(); }
+
+/* ---------- 物理 ---------- */
+function step(dt) {
+  if (G.state !== 'playing') return;
+  G.time += dt;
+  if (G.cooldown > 0) G.cooldown -= dt;
+  var i, j, f, o;
+  // 积分与墙壁
+  for (i = 0; i < G.fruits.length; i++) {
+    f = G.fruits[i];
+    f.vy += GRAV * dt;
+    f.vy = Math.min(f.vy, 1400);
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.x - f.r < 2) { f.x = 2 + f.r; f.vx = Math.abs(f.vx) * WALL_E; }
+    if (f.x + f.r > W - 2) { f.x = W - 2 - f.r; f.vx = -Math.abs(f.vx) * WALL_E; }
+    if (f.y + f.r > H - 2) {
+      f.y = H - 2 - f.r;
+      f.vy = -Math.abs(f.vy) * WALL_E;
+      if (Math.abs(f.vy) < 40) f.vy = 0;
+      f.vx *= 0.92;
+    }
+    if (f.y - f.r < 2) { f.y = 2 + f.r; f.vy = Math.abs(f.vy) * WALL_E; }
+    if (Math.abs(f.vx) < 2) f.vx = 0;
+  }
+  // 圆-圆碰撞 + 合成
+  for (i = 0; i < G.fruits.length; i++) {
+    for (j = i + 1; j < G.fruits.length; j++) {
+      var a = G.fruits[i], b = G.fruits[j];
+      if (!a || !b) continue;
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var minD = a.r + b.r;
+      if (dist >= minD || dist === 0) continue;
+      if (a.tier === b.tier && G.time - a.born > 0.06 && G.time - b.born > 0.06) {
+        mergePair(a, b);
+        return; // 合成后重排数组，本帧不再继续碰撞，避免悬空引用
+      }
+      // 位置修正 + 弹性冲量（等质量）
+      var nx = dx / dist, ny = dy / dist;
+      var overlap = (minD - dist) / 2;
+      a.x -= nx * overlap; a.y -= ny * overlap;
+      b.x += nx * overlap; b.y += ny * overlap;
+      var rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+      var vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        var imp = -(1 + FRUIT_E) * vn / 2;
+        a.vx -= imp * nx; a.vy -= imp * ny;
+        b.vx += imp * nx; b.vy += imp * ny;
+      }
+    }
+  }
+  // 超线判负
+  var anyOver = false;
+  for (i = 0; i < G.fruits.length; i++) {
+    f = G.fruits[i];
+    var spd = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+    if (f.y - f.r < LINE_Y && spd < 60) {
+      f.over += dt; anyOver = true;
+      if (f.over >= OVER_LIMIT) { gameOver(); return; }
+    } else {
+      f.over = 0;
+    }
+  }
+  G.overFruit = anyOver;
+  // 粒子
+  for (i = G.particles.length - 1; i >= 0; i--) {
+    var p = G.particles[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt;
+    if (p.life <= 0) G.particles.splice(i, 1);
+  }
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 30);
+}
+
+function mergePair(a, b) {
+  var idxA = G.fruits.indexOf(a), idxB = G.fruits.indexOf(b);
+  if (idxA === -1 || idxB === -1) return;
+  var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  var tier = a.tier;
+  G.fruits.splice(Math.max(idxA, idxB), 1);
+  G.fruits.splice(Math.min(idxA, idxB), 1);
+  if (tier >= MAX_TIER) {
+    // 两个西瓜相遇：一起消失，+200
+    G.score += 200;
+    G.melons += 0; // 西瓜数不变（已是西瓜）
+    burst(mx, my, '#3cb54a', 26);
+    G.shake = 10;
+    playTone(880, 0.3, 'sine', 0.12); playTone(1320, 0.25, 'sine', 0.08);
+  } else {
+    var nt = tier + 1;
+    var nf = newFruit(nt, mx, my);
+    nf.vx = (a.vx + b.vx) / 4; nf.vy = Math.min(a.vy, b.vy) / 4 - 40;
+    G.fruits.push(nf);
+    G.score += FRUITS[nt].score;
+    if (nt === MAX_TIER) { G.melons++; burst(mx, my, '#3cb54a', 30); G.shake = 8; }
+    else burst(mx, my, FRUITS[nt].c1, 12);
+    mergeSound(nt);
+  }
+  updateHUD();
+}
+function burst(x, y, color, n) {
+  for (var i = 0; i < n; i++) {
+    var ang = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 180;
+    G.particles.push({ x:x, y:y, vx:Math.cos(ang) * sp, vy:Math.sin(ang) * sp - 60,
+      life:0.5 + Math.random() * 0.4, max:0.9, color:color, r:2 + Math.random() * 3 });
+  }
+}
+
+/* ---------- 绘制 ---------- */
+function drawFruit(c, f, x, y, scale) {
+  scale = scale || 1;
+  var r = f.r * scale;
+  var g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, f.c1); g.addColorStop(1, f.c2);
+  c.save();
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+  c.lineWidth = Math.max(1, 2 * scale); c.strokeStyle = 'rgba(0,0,0,0.12)'; c.stroke();
+  // 西瓜/哈密瓜条纹
+  if (f.stem === 'stripe') {
+    c.save();
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
+    c.strokeStyle = f.tier === MAX_TIER ? 'rgba(20,90,30,0.55)' : 'rgba(120,160,40,0.5)';
+    c.lineWidth = Math.max(2, r * 0.09);
+    for (var k = -2; k <= 2; k++) {
+      c.beginPath();
+      c.moveTo(x + k * r * 0.42, y - r);
+      c.quadraticCurveTo(x + k * r * 0.42 + r * 0.18, y, x + k * r * 0.42, y + r);
+      c.stroke();
+    }
+    c.restore();
+  }
+  // 高光
+  c.beginPath();
+  c.ellipse(x - r * 0.38, y - r * 0.45, r * 0.28, r * 0.16, -0.6, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255,255,255,0.35)'; c.fill();
+  // 茎叶 / 菠萝冠
+  if (f.stem === 'cherry') {
+    c.strokeStyle = '#7a4a21'; c.lineWidth = Math.max(1.5, 2.5 * scale);
+    c.beginPath(); c.moveTo(x, y - r * 0.85); c.quadraticCurveTo(x + r * 0.15, y - r * 1.25, x + r * 0.4, y - r * 1.35); c.stroke();
+    c.fillStyle = '#3cb54a';
+    c.beginPath(); c.ellipse(x + r * 0.45, y - r * 1.25, r * 0.32, r * 0.14, -0.5, 0, Math.PI * 2); c.fill();
+  } else if (f.stem === 'leaf') {
+    c.fillStyle = '#3cb54a';
+    c.beginPath(); c.ellipse(x + r * 0.12, y - r * 0.98, r * 0.3, r * 0.13, -0.4, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#7a4a21'; c.lineWidth = Math.max(1.5, 2.5 * scale);
+    c.beginPath(); c.moveTo(x, y - r * 0.9); c.lineTo(x, y - r * 1.12); c.stroke();
+  } else if (f.stem === 'crown') {
+    c.fillStyle = '#2f9e44';
+    for (var s = -1; s <= 1; s++) {
+      c.beginPath();
+      c.moveTo(x + s * r * 0.28, y - r * 0.9);
+      c.lineTo(x + s * r * 0.28 + r * 0.1, y - r * 1.3);
+      c.lineTo(x + s * r * 0.28 + r * 0.22, y - r * 0.9);
+      c.closePath(); c.fill();
+    }
+  }
+  // 脸
+  if (f.face && r > 11) {
+    var er = Math.max(1.2, r * 0.09);
+    var ey = y - r * 0.08, ex = r * 0.34;
+    c.fillStyle = '#3a2415';
+    c.beginPath(); c.arc(x - ex, ey, er, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x + ex, ey, er, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#3a2415'; c.lineWidth = Math.max(1.2, r * 0.06); c.lineCap = 'round';
+    c.beginPath(); c.arc(x, y + r * 0.12, r * 0.3, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+    // 腮红
+    c.fillStyle = 'rgba(255,120,120,0.5)';
+    c.beginPath(); c.arc(x - r * 0.52, y + r * 0.18, r * 0.13, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x + r * 0.52, y + r * 0.18, r * 0.13, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake);
+  // 背景
+  var bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#fff8e1'); bg.addColorStop(1, '#ffe3ae');
+  ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
+  // 危险线
+  ctx.save();
+  ctx.strokeStyle = G.overFruit ? '#e53935' : 'rgba(229,57,53,0.55)';
+  ctx.lineWidth = G.overFruit ? 3 : 2;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(4, LINE_Y); ctx.lineTo(W - 4, LINE_Y); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = G.overFruit ? '#e53935' : 'rgba(229,57,53,0.7)';
+  ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(G.overFruit ? '⚠ 快掉下去了！' : '危险线', 8, LINE_Y - 6);
+  ctx.restore();
+  // 已落水果
+  for (var i = 0; i < G.fruits.length; i++) {
+    var f = G.fruits[i];
+    drawFruit(ctx, { tier:f.tier, r:f.r, c1:FRUITS[f.tier].c1, c2:FRUITS[f.tier].c2, face:FRUITS[f.tier].face, stem:FRUITS[f.tier].stem }, f.x, f.y, 1);
+  }
+  // 粒子
+  for (var p = 0; p < G.particles.length; p++) {
+    var pt = G.particles[p];
+    ctx.globalAlpha = Math.max(0, pt.life / pt.max);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 悬停待投放水果 + 瞄准虚线
+  if (G.state === 'playing' && G.cooldown <= 0) {
+    var ct = FRUITS[G.currentTier];
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = '#b06a1e'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.moveTo(G.aimX, SPAWN_Y + ct.r); ctx.lineTo(G.aimX, H - 4); ctx.stroke();
+    ctx.restore();
+    drawFruit(ctx, { tier:G.currentTier, r:ct.r, c1:ct.c1, c2:ct.c2, face:ct.face, stem:ct.stem }, G.aimX, SPAWN_Y, 1);
+  }
+  ctx.restore();
+}
+
+function drawNext() {
+  var t = FRUITS[G.nextTier];
+  nctx.clearRect(0, 0, 56, 56);
+  var s = Math.min(1, 24 / t.r);
+  drawFruit(nctx, { tier:G.nextTier, r:t.r, c1:t.c1, c2:t.c2, face:t.face, stem:t.stem }, 28, 30, s);
+  nextName.textContent = t.name;
+}
+
+/* ---------- 主循环 ---------- */
+var lastT = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  if (!lastT) lastT = ts;
+  var dt = Math.min(0.033, (ts - lastT) / 1000 || 0.016);
+  lastT = ts;
+  if (G.state === 'playing') step(dt);
+  draw();
+}
+
+/* ---------- 输入 ---------- */
+var aiming = false;
+canvas.addEventListener('pointerdown', function (e) {
+  if (G.state !== 'playing') return;
+  aiming = true;
+  setAim(e.clientX);
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', function (e) {
+  if (!aiming || G.state !== 'playing') return;
+  setAim(e.clientX);
+});
+canvas.addEventListener('pointerup', function (e) {
+  if (!aiming) return;
+  aiming = false;
+  if (G.state !== 'playing') return;
+  setAim(e.clientX);
+  dropCurrent();
+});
+canvas.addEventListener('pointercancel', function () { aiming = false; });
+canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+document.getElementById('dropBtn').addEventListener('click', function () { dropCurrent(); });
+document.getElementById('leftBtn').addEventListener('click', function () {
+  G.aimX = clamp(G.aimX - 28, FRUITS[G.currentTier].r + 2, W - FRUITS[G.currentTier].r - 2);
+});
+document.getElementById('rightBtn').addEventListener('click', function () {
+  G.aimX = clamp(G.aimX + 28, FRUITS[G.currentTier].r + 2, W - FRUITS[G.currentTier].r - 2);
+});
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('restartBtn').addEventListener('click', start);
+document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('againBtn').addEventListener('click', start);
+document.getElementById('backBtn').addEventListener('click', function () { location.href = '../'; });
+document.getElementById('soundBtn').addEventListener('click', function () {
+  G.sound = !G.sound;
+  this.textContent = G.sound ? '🔊 音效开' : '🔇 音效关';
+});
+document.addEventListener('keydown', function (e) {
+  if (G.state !== 'playing') {
+    if ((e.key === ' ' || e.key === 'Enter') && (G.state === 'ready' || G.state === 'over')) { start(); e.preventDefault(); }
+    return;
+  }
+  var stepPx = 22;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { G.aimX = clamp(G.aimX - stepPx, FRUITS[G.currentTier].r + 2, W - FRUITS[G.currentTier].r - 2); e.preventDefault(); }
+  else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { G.aimX = clamp(G.aimX + stepPx, FRUITS[G.currentTier].r + 2, W - FRUITS[G.currentTier].r - 2); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' || e.key === ' ' || e.key === 's' || e.key === 'S') { dropCurrent(); e.preventDefault(); }
+  else if (e.key === 'p' || e.key === 'P') { togglePause(); }
+});
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden && G.state === 'playing') togglePause();
+});
+
+/* ---------- 启动 ---------- */
+reset();
+updateHUD();
+requestAnimationFrame(loop);
+
+window.__fm = { G:G, FRUITS:FRUITS, W:W, H:H, LINE_Y:LINE_Y,
+  start:start, reset:reset, step:step, dropCurrent:dropCurrent, dropAt:dropAt,
+  setAim:setAim, newFruit:newFruit, mergePair:mergePair, gameOver:gameOver,
+  togglePause:togglePause, draw:draw };
+</script>
+</body>
+</html>

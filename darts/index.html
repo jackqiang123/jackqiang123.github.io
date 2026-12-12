@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>飞镖大作战 · 游戏小站</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#1b1035,#3b1d5e 55%,#5e2750);color:#fff;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:10px 12px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.back{color:#ffd166;text-decoration:none;font-weight:700;font-size:16px;padding:8px 4px}
+h1{font-size:24px;margin:2px 0;text-align:center}
+.sub{text-align:center;color:#e6d9ff;font-size:13px;margin:2px 0 8px}
+.scorebar{display:flex;gap:8px;margin:8px 0}
+.box{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:8px 6px;text-align:center}
+.box.lab{font-size:12px;color:#e6d9ff}
+.box.val{font-size:24px;font-weight:800;line-height:1.15}
+.box.me{outline:2px solid #ffd166}
+canvas{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:none;background:#241243}
+.msg{min-height:28px;text-align:center;font-size:17px;font-weight:700;margin:10px 4px 4px;color:#ffe9a8}
+.hint{text-align:center;color:#d9c8ff;font-size:13px;margin:0 4px 10px}
+.btns{display:flex;gap:10px}
+button{border:0;border-radius:16px;padding:16px 10px;font-size:19px;font-weight:800;cursor:pointer}
+#throwBtn{flex:2;background:linear-gradient(180deg,#ffb703,#fb8500);color:#3a1c00;box-shadow:0 5px 0 #9a5200}
+#throwBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #9a5200}
+#throwBtn:disabled{opacity:.45;box-shadow:none}
+#restartBtn{flex:1;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
+#soundBtn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);padding:8px 12px;font-size:15px;border-radius:12px}
+.darts{text-align:center;font-size:20px;letter-spacing:4px;margin:6px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a class="back" href="../">← 回主页</a><button id="soundBtn" type="button">🔊 音效</button></div>
+<h1>🎯 飞镖大作战</h1>
+<p class="sub">标准镖盘：外圈双倍、内圈三倍、正中红心 50 分。和电脑打 5 轮，每轮 3 支镖，总分高者胜！</p>
+<div class="scorebar">
+<div class="box me" id="meBox"><div class="lab">🙋 你</div><div class="val" id="meScore">0</div></div>
+<div class="box"><div class="lab" id="roundLab">第 1 / 5 轮</div><div class="val" id="turnLab">你的回合</div></div>
+<div class="box" id="aiBox"><div class="lab">🤖 电脑</div><div class="val" id="aiScore">0</div></div>
+</div>
+<canvas id="cv" width="440" height="440"></canvas>
+<div class="darts" id="dartIcons">🎯🎯🎯</div>
+<div class="msg" id="msg">拖动瞄准，准星会晃——看准时机投镖！</div>
+<p class="hint">拖动画面 / 方向键移动瞄准点，点大按钮或按空格投镖。轮次越后，手越抖！最高分纪录：<span id="bestLab">0</span></p>
+<div class="btns">
+<button id="throwBtn" type="button">🎯 投镖！</button>
+<button id="restartBtn" type="button">↻ 重新开始</button>
+</div>
+</div>
+<script>
+(function(){
+"use strict";
+var ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+var CX=220,CY=220,R=178;
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var msgEl=document.getElementById("msg");
+var state=null,soundOn=true,audioCtx=null,rafId=0,lastT=0;
+
+function newState(){
+return {round:1,turn:"me",dartsLeft:3,me:0,ai:0,marks:[],aimX:CX,aimY:CY-R*0.57,
+phase:"aim",over:false,swayT:Math.random()*10,aiTimer:0,fly:null,lastGain:null};
+}
+function scoreAt(x,y){
+var dx=x-CX,dy=y-CY,d=Math.sqrt(dx*dx+dy*dy)/R;
+if(d>1)return {pts:0,label:"脱靶"};
+if(d<=0.07)return {pts:50,label:"红心 50"};
+if(d<=0.16)return {pts:25,label:"外红心 25"};
+var ang=Math.atan2(dy,dx); // 0 = east, clockwise positive (y down)
+var fromTop=ang+Math.PI/2; // 0 at top, clockwise
+if(fromTop<0)fromTop+=Math.PI*2;
+var idx=Math.floor(((fromTop+Math.PI/20)%(Math.PI*2))/(Math.PI/10));
+var base=ORDER[idx];
+if(d>=0.92)return {pts:base*2,label:"双倍 "+base};
+if(d>=0.52&&d<=0.62)return {pts:base*3,label:"三倍 "+base};
+return {pts:base,label:""+base+" 分区"};
+}
+function swayAmp(){return 7+state.round*3.2;}
+function crosshair(){
+var t=state.swayT,a=swayAmp();
+return {x:state.aimX+Math.sin(t*1.7)*a+Math.sin(t*4.3)*a*0.35,
+y:state.aimY+Math.cos(t*2.3)*a+Math.sin(t*5.1)*a*0.3};
+}
+function beep(freq,dur,type,vol){
+if(!soundOn)return;
+try{
+if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type=type||"sine";o.frequency.value=freq;
+g.gain.setValueAtTime(vol||0.12,audioCtx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+}catch(e){}
+}
+function setMsg(s){msgEl.textContent=s;}
+function refresh(){
+document.getElementById("meScore").textContent=state.me;
+document.getElementById("aiScore").textContent=state.ai;
+document.getElementById("roundLab").textContent="第 "+Math.min(state.round,5)+" / 5 轮";
+document.getElementById("turnLab").textContent=state.over?"比赛结束":(state.turn==="me"?"你的回合":"电脑回合");
+document.getElementById("turnLab").style.fontSize="17px";
+document.getElementById("meBox").className="box"+(state.turn==="me"&&!state.over?" me":"");
+document.getElementById("aiBox").className="box"+(state.turn==="ai"&&!state.over?" me":"");
+var icons="";for(var i=0;i<3;i++)icons+=i<state.dartsLeft?"🎯":"·";
+document.getElementById("dartIcons").textContent=icons;
+document.getElementById("throwBtn").disabled=!(state.turn==="me"&&state.phase==="aim"&&!state.over);
+var best=0;try{best=+localStorage.getItem("dartsBest")||0;}catch(e){}
+document.getElementById("bestLab").textContent=best;
+}
+function sectorPath(r0,r1,a0,a1){
+ctx.beginPath();
+ctx.arc(CX,CY,r1,a0,a1);
+ctx.arc(CX,CY,r0,a1,a0,true);
+ctx.closePath();
+}
+function drawBoard(){
+// cabinet
+var g=ctx.createRadialGradient(CX,CY,40,CX,CY,225);
+g.addColorStop(0,"#4a2a7a");g.addColorStop(1,"#1d0f3d");
+ctx.fillStyle=g;ctx.fillRect(0,0,440,440);
+ctx.beginPath();ctx.arc(CX,CY,R+26,0,Math.PI*2);
+ctx.fillStyle="#120826";ctx.fill();
+ctx.lineWidth=3;ctx.strokeStyle="#8b6fd6";ctx.stroke();
+var i,a0,a1,dark;
+for(i=0;i<20;i++){
+a0=-Math.PI/2+(i-0.5)*(Math.PI/10);a1=a0+Math.PI/10;dark=(i%2===0);
+// single areas
+sectorPath(R*0.16,R*0.52,a0,a1);ctx.fillStyle=dark?"#20242b":"#f3e2b8";ctx.fill();
+sectorPath(R*0.62,R*0.92,a0,a1);ctx.fillStyle=dark?"#20242b":"#f3e2b8";ctx.fill();
+// triple + double rings
+sectorPath(R*0.52,R*0.62,a0,a1);ctx.fillStyle=dark?"#d62828":"#1d8a4e";ctx.fill();
+sectorPath(R*0.92,R,a0,a1);ctx.fillStyle=dark?"#d62828":"#1d8a4e";ctx.fill();
+}
+// wire rings
+[0.16,0.52,0.62,0.92,1].forEach(function(f){
+ctx.beginPath();ctx.arc(CX,CY,R*f,0,Math.PI*2);
+ctx.lineWidth=1.4;ctx.strokeStyle="rgba(190,200,215,.85)";ctx.stroke();
+});
+for(i=0;i<20;i++){
+var a=-Math.PI/2+(i-0.5)*(Math.PI/10);
+ctx.beginPath();
+ctx.moveTo(CX+Math.cos(a)*R*0.16,CY+Math.sin(a)*R*0.16);
+ctx.lineTo(CX+Math.cos(a)*R,CY+Math.sin(a)*R);
+ctx.lineWidth=1.2;ctx.strokeStyle="rgba(190,200,215,.7)";ctx.stroke();
+}
+// bull
+ctx.beginPath();ctx.arc(CX,CY,R*0.16,0,Math.PI*2);ctx.fillStyle="#1d8a4e";ctx.fill();
+ctx.beginPath();ctx.arc(CX,CY,R*0.07,0,Math.PI*2);ctx.fillStyle="#d62828";ctx.fill();
+ctx.lineWidth=1.4;ctx.strokeStyle="rgba(255,255,255,.8)";ctx.stroke();
+// numbers
+ctx.fillStyle="#fff";ctx.font="bold 17px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+for(i=0;i<20;i++){
+var na=-Math.PI/2+i*(Math.PI/10);
+ctx.fillText(""+ORDER[i],CX+Math.cos(na)*(R+15),CY+Math.sin(na)*(R+15));
+}
+}
+function drawDart(x,y,who,scale){
+var s=scale||1,dir=who==="me"?1:-1;
+ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=4;ctx.lineCap="round";
+ctx.beginPath();ctx.moveTo(3,3);ctx.lineTo(26*dir+3,26+3);ctx.stroke();
+ctx.strokeStyle="#c0c8d4";ctx.lineWidth=3.4;
+ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(24*dir,24);ctx.stroke();
+ctx.fillStyle=who==="me"?"#ffb703":"#4cc9f0";
+ctx.beginPath();ctx.moveTo(24*dir,24);ctx.lineTo(38*dir,20);ctx.lineTo(34*dir,32);ctx.lineTo(22*dir,34);ctx.closePath();ctx.fill();
+ctx.beginPath();ctx.arc(0,0,3.4,0,Math.PI*2);ctx.fillStyle="#111";ctx.fill();
+ctx.restore();
+}
+function draw(){
+drawBoard();
+state.marks.forEach(function(m){drawDart(m.x,m.y,m.who,1);});
+if(state.fly){
+var f=state.fly,p=Math.min(1,f.t/0.28);
+var x=f.sx+(f.tx-f.sx)*p,y=f.sy+(f.ty-f.sy)*p-Math.sin(p*Math.PI)*36;
+drawDart(x,y,f.who,1.7-p*0.7);
+}else if(state.turn==="me"&&state.phase==="aim"&&!state.over){
+var c=crosshair();
+ctx.strokeStyle="#ffd166";ctx.lineWidth=2.4;
+ctx.beginPath();ctx.arc(c.x,c.y,15,0,Math.PI*2);ctx.stroke();
+ctx.beginPath();
+ctx.moveTo(c.x-22,c.y);ctx.lineTo(c.x-7,c.y);ctx.moveTo(c.x+7,c.y);ctx.lineTo(c.x+22,c.y);
+ctx.moveTo(c.x,c.y-22);ctx.lineTo(c.x,c.y-7);ctx.moveTo(c.x,c.y+7);ctx.lineTo(c.x,c.y+22);
+ctx.stroke();
+ctx.beginPath();ctx.arc(c.x,c.y,2.6,0,Math.PI*2);ctx.fillStyle="#ffd166";ctx.fill();
+}
+if(state.lastGain&&state.lastGain.t<1.1){
+var lg=state.lastGain;
+ctx.font="bold 26px sans-serif";ctx.textAlign="center";
+ctx.fillStyle=lg.pts>=40?"#ffd166":"#ffffff";
+ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=4;
+var yy=lg.y-26-lg.t*26;
+ctx.strokeText("+"+lg.pts,lg.x,yy);ctx.fillText("+"+lg.pts,lg.x,yy);
+}
+}
+function landDart(who,x,y){
+var r=scoreAt(x,y);
+state.marks.push({x:x,y:y,who:who,pts:r.pts});
+if(who==="me")state.me+=r.pts;else state.ai+=r.pts;
+state.dartsLeft--;
+state.lastGain={x:x,y:y,pts:r.pts,t:0};
+beep(r.pts>=40?880:(r.pts===0?160:520),0.16,"triangle",0.14);
+if(r.pts>=40)setTimeout(function(){beep(1320,0.2,"triangle",0.12);},110);
+setMsg((who==="me"?"你":"电脑")+"投中+"+r.pts+" 分！");
+refresh();
+if(state.dartsLeft>0){
+state.phase="aim";
+if(who==="ai")state.aiTimer=0.85;
+}else{
+state.phase="pause";state.aiTimer=1.15;
+}
+}
+function throwAt(who,x,y){
+state.phase="fly";
+state.fly={who:who,sx:who==="me"?70:370,sy:430,tx:x,ty:y,t:0};
+beep(300,0.09,"sawtooth",0.05);
+refresh();
+}
+function playerThrow(){
+if(!state||state.turn!=="me"||state.phase!=="aim"||state.over)return;
+var c=crosshair();
+throwAt("me",c.x,c.y);
+}
+function aiThrow(){
+// AI mostly hunts triple-20, sometimes the bull; spread shrinks a bit late
+var tx,ty;
+if(Math.random()<0.28){tx=CX;ty=CY;}
+else{tx=CX;ty=CY-R*0.57;}
+var spread=30-state.round*2.4;
+tx+=(Math.random()+Math.random()+Math.random()-1.5)/1.5*spread;
+ty+=(Math.random()+Math.random()+Math.random()-1.5)/1.5*spread;
+throwAt("ai",tx,ty);
+}
+function nextTurn(){
+if(state.turn==="me"){
+state.turn="ai";state.dartsLeft=3;state.phase="aim";state.aiTimer=0.9;
+setMsg("轮到电脑了，看它能不能追上！");
+}else{
+if(state.round>=5){finish();return;}
+state.round++;state.turn="me";state.dartsLeft=3;state.marks=[];state.phase="aim";
+state.aimX=CX;state.aimY=CY-R*0.57;
+setMsg("第 "+state.round+" 轮：手更抖了，瞄准三倍 20！");
+}
+refresh();
+}
+function finish(){
+state.over=true;state.phase="done";
+var best=0;try{best=+localStorage.getItem("dartsBest")||0;}catch(e){}
+if(state.me>best){best=state.me;try{localStorage.setItem("dartsBest",""+best);}catch(e){}}
+if(state.me>state.ai)setMsg("🏆 你赢了！"+state.me+": "+state.ai+"，镖法了得！");
+else if(state.me<state.ai)setMsg("🤖 电脑获胜 "+state.ai+": "+state.me+"，再来一局报仇！");
+else setMsg("🤝 平局 "+state.me+": "+state.ai+"，势均力敌！");
+beep(state.me>=state.ai?784:220,0.35,"triangle",0.14);
+refresh();
+}
+function restart(){
+state=newState();
+setMsg("拖动瞄准，准星会晃——看准时机投镖！");
+refresh();
+}
+function step(dt){
+if(state){
+state.swayT+=dt;
+if(state.lastGain)state.lastGain.t+=dt;
+if(state.fly){
+state.fly.t+=dt;
+if(state.fly.t>=0.28){
+var f=state.fly;state.fly=null;landDart(f.who,f.tx,f.ty);
+}
+}else if(!state.over&&state.phase==="pause"){
+state.aiTimer-=dt;if(state.aiTimer<=0)nextTurn();
+}else if(!state.over&&state.turn==="ai"&&state.phase==="aim"){
+state.aiTimer-=dt;if(state.aiTimer<=0)aiThrow();
+}
+draw();
+}
+}
+function loop(ts){
+var dt=Math.min(0.05,(ts-lastT)/1000||0.016);lastT=ts;
+step(dt);
+rafId=requestAnimationFrame(loop);
+}
+function canvasPos(ev){
+var rect=cv.getBoundingClientRect();
+var t=ev.touches&&ev.touches[0]?ev.touches[0]:ev;
+return {x:(t.clientX-rect.left)/rect.width*440,y:(t.clientY-rect.top)/rect.height*440};
+}
+var dragging=false;
+cv.addEventListener("pointerdown",function(ev){dragging=true;var p=canvasPos(ev);state.aimX=p.x;state.aimY=p.y;ev.preventDefault();});
+cv.addEventListener("pointermove",function(ev){if(!dragging)return;var p=canvasPos(ev);state.aimX=p.x;state.aimY=p.y;ev.preventDefault();});
+window.addEventListener("pointerup",function(){dragging=false;});
+document.getElementById("throwBtn").addEventListener("click",playerThrow);
+document.getElementById("restartBtn").addEventListener("click",restart);
+document.getElementById("soundBtn").addEventListener("click",function(){
+soundOn=!soundOn;this.textContent=soundOn?"🔊 音效":"🔇 静音";
+});
+document.addEventListener("keydown",function(ev){
+var mv=9;
+if(ev.key==="ArrowLeft"){state.aimX-=mv;ev.preventDefault();}
+else if(ev.key==="ArrowRight"){state.aimX+=mv;ev.preventDefault();}
+else if(ev.key==="ArrowUp"){state.aimY-=mv;ev.preventDefault();}
+else if(ev.key==="ArrowDown"){state.aimY+=mv;ev.preventDefault();}
+else if(ev.key===" "||ev.key==="Enter"){playerThrow();ev.preventDefault();}
+});
+document.addEventListener("visibilitychange",function(){lastT=performance.now();});
+restart();
+rafId=requestAnimationFrame(loop);
+window.__darts={scoreAt:scoreAt,getState:function(){return state;},playerThrow:playerThrow,
+throwAt:throwAt,restart:restart,step:step,CX:CX,CY:CY,R:R,ORDER:ORDER};
+})();
+</script>
+</body>
+</html>
