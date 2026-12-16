@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>彩虹倒水大作战</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { min-height:100%; }
+  body {
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,#1b2a52 0%,#27407a 34%,#3d5a99 62%,#7d6aa8 100%);
+    color:#fff; min-height:100vh; overflow-x:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  .stars { position:fixed; inset:0; pointer-events:none; opacity:.55;
+    background-image:
+      radial-gradient(2px 2px at 12% 18%,#fff,transparent),
+      radial-gradient(1.5px 1.5px at 32% 8%,#ffe9a8,transparent),
+      radial-gradient(2px 2px at 58% 14%,#fff,transparent),
+      radial-gradient(1.5px 1.5px at 78% 22%,#cfe4ff,transparent),
+      radial-gradient(2px 2px at 90% 9%,#fff,transparent),
+      radial-gradient(1.5px 1.5px at 45% 26%,#fff,transparent),
+      radial-gradient(1.5px 1.5px at 68% 32%,#ffe9a8,transparent),
+      radial-gradient(2px 2px at 22% 36%,#cfe4ff,transparent);
+  }
+  .wrap { position:relative; max-width:640px; margin:0 auto; padding:10px 12px 28px; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .back { color:#dbe7ff; text-decoration:none; font-size:15px; font-weight:700;
+    background:rgba(255,255,255,.14); padding:8px 14px; border-radius:999px; }
+  .back:active { background:rgba(255,255,255,.3); }
+  .soundBtn { border:none; cursor:pointer; font-size:18px; width:42px; height:42px; border-radius:50%;
+    background:rgba(255,255,255,.14); color:#fff; }
+  h1 { text-align:center; font-size:32px; letter-spacing:2px; margin:6px 0 2px;
+    text-shadow:0 3px 0 rgba(0,0,0,.25); }
+  h1 .rainbow {
+    background:linear-gradient(90deg,#ff6b6b,#ffa94d,#ffd43b,#69db7c,#4dabf7,#9775fa,#f783ac);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));
+  }
+  .subtitle { text-align:center; color:#cfdcf5; font-size:14px; margin-bottom:10px; }
+  .hud { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:8px; }
+  .hud .cell { background:rgba(10,18,40,.45); border:1px solid rgba(255,255,255,.22);
+    border-radius:14px; padding:6px 12px; text-align:center; min-width:70px; }
+  .hud .k { font-size:11px; color:#a9bde0; letter-spacing:2px; }
+  .hud .v { font-size:20px; font-weight:800; line-height:1.15; }
+  .msg { text-align:center; min-height:26px; font-size:16px; font-weight:700; color:#ffe9a8;
+    text-shadow:0 1px 2px rgba(0,0,0,.4); margin:2px 0 4px; padding:0 6px; }
+  .board {
+    position:relative; margin:6px auto 4px; padding:26px 10px 14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.20); border-radius:22px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25), 0 14px 34px rgba(0,0,0,.35);
+  }
+  .grid { display:grid; gap:20px 6px; justify-items:center; }
+  .tubeWrap { position:relative; display:flex; flex-direction:column; align-items:center; cursor:pointer;
+    padding-top:16px; }
+  .cork { position:absolute; top:0; left:50%; transform:translateX(-50%) translateY(-6px) rotate(-8deg);
+    width:34px; height:20px; border-radius:6px 6px 9px 9px; opacity:0; z-index:4; pointer-events:none;
+    background:linear-gradient(180deg,#e8b06a,#c07f3a); border:2px solid #9a6224;
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.18); transition:all .35s cubic-bezier(.34,1.56,.64,1); }
+  .tubeWrap.done .cork { opacity:1; transform:translateX(-50%) translateY(2px) rotate(0deg); }
+  .rim { width:58px; height:11px; border-radius:6px; z-index:3; position:relative;
+    background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(190,220,255,.75));
+    border:2px solid rgba(255,255,255,.9); box-shadow:0 2px 5px rgba(0,0,0,.25); }
+  .tube {
+    position:relative; width:52px; height:156px; margin-top:-4px;
+    border:3px solid rgba(235,246,255,.92); border-top:none;
+    border-radius:8px 8px 26px 26px / 8px 8px 34px 34px;
+    background:linear-gradient(90deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 35%,rgba(255,255,255,.02) 60%,rgba(255,255,255,.16));
+    overflow:hidden; transition:transform .22s ease, box-shadow .22s ease;
+    box-shadow:inset 0 -10px 16px rgba(0,0,0,.14), 0 8px 14px rgba(0,0,0,.28);
+  }
+  .tube::after { content:""; position:absolute; top:6px; left:7px; width:9px; height:118px;
+    border-radius:6px; background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.05));
+    z-index:3; pointer-events:none; }
+  .liquid { position:absolute; left:0; right:0; bottom:0; top:0;
+    display:flex; flex-direction:column-reverse; }
+  .unit { height:25%; position:relative; display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:rgba(255,255,255,.85); text-shadow:0 1px 2px rgba(0,0,0,.35);
+    border-top:2px solid rgba(255,255,255,.45); }
+  .unit.topUnit { border-top:none; }
+  .unit.topUnit::before { content:""; position:absolute; top:-3px; left:2%; right:2%; height:9px;
+    border-radius:50%; background:rgba(255,255,255,.5); }
+  .unit.fresh { animation:slosh .45s ease; }
+  @keyframes slosh { 0%{transform:translateY(-7px) scaleY(1.12);} 55%{transform:translateY(2px) scaleY(.94);} 100%{transform:none;} }
+  .tubeWrap.sel .tube { transform:translateY(-16px) rotate(-4deg);
+    box-shadow:0 0 0 3px #ffd43b, 0 18px 24px rgba(0,0,0,.4); }
+  .tubeWrap.sel .rim { transform:translateY(-16px) rotate(-4deg); }
+  .rim { transition:transform .22s ease; }
+  .tubeWrap.focused .tube { box-shadow:0 0 0 3px rgba(255,255,255,.85), 0 8px 14px rgba(0,0,0,.28); }
+  .tubeWrap.done .tube { box-shadow:0 0 18px 4px rgba(255,212,59,.75), 0 8px 14px rgba(0,0,0,.28); }
+  .tubeWrap.hintPulse .tube { animation:hintPulse .55s ease 3; }
+  @keyframes hintPulse { 0%,100%{box-shadow:0 8px 14px rgba(0,0,0,.28);} 50%{box-shadow:0 0 0 4px #69db7c,0 0 22px 6px rgba(105,219,124,.8);} }
+  .tubeWrap.shake .tube { animation:shake .32s ease; }
+  @keyframes shake { 0%,100%{transform:none;} 25%{transform:translateX(-5px);} 75%{transform:translateX(5px);} }
+  .tubeWrap.pouring .tube { transform:translateY(-26px) rotate(var(--tilt,38deg)); transition:transform .3s ease; }
+  .tubeWrap.pouring .rim { transform:translateY(-26px) rotate(var(--tilt,38deg)); transition:transform .3s ease; }
+  .badge { position:absolute; top:34px; right:-2px; z-index:5; width:26px; height:26px; border-radius:50%;
+    background:#ffd43b; color:#7a5200; font-weight:900; font-size:16px; display:none;
+    align-items:center; justify-content:center; border:2px solid #fff3bf;
+    box-shadow:0 3px 8px rgba(0,0,0,.35); }
+  .tubeWrap.done .badge { display:flex; animation:pop .4s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pop { 0%{transform:scale(0);} 100%{transform:scale(1);} }
+  .tubeNo { margin-top:7px; font-size:13px; font-weight:700; color:#c9d8f5;
+    background:rgba(10,18,40,.4); border-radius:999px; padding:1px 10px; }
+  .shelf { height:12px; margin:4px 2px 0; border-radius:6px;
+    background:linear-gradient(180deg,#b07a45,#7d5228); box-shadow:0 5px 10px rgba(0,0,0,.35); }
+  .drop { position:absolute; width:8px; height:12px; border-radius:50% 50% 60% 60%;
+    z-index:6; pointer-events:none; animation:dropFall .5s ease-in forwards; }
+  @keyframes dropFall { 0%{transform:translateY(0) scale(1);opacity:1;} 100%{transform:translateY(52px) scale(.7);opacity:0;} }
+  .controls { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+  .btn { border:none; cursor:pointer; font-family:inherit; font-size:16px; font-weight:800; color:#fff;
+    padding:13px 18px; border-radius:16px; min-width:104px;
+    background:linear-gradient(180deg,#4dabf7,#2b6cb0); box-shadow:0 5px 0 #1c4a7a,0 9px 16px rgba(0,0,0,.3);
+    transition:transform .08s, box-shadow .08s; }
+  .btn:active { transform:translateY(4px); box-shadow:0 1px 0 #1c4a7a; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .btn.warn { background:linear-gradient(180deg,#ffa94d,#e67700); box-shadow:0 5px 0 #a65300,0 9px 16px rgba(0,0,0,.3); }
+  .btn.green { background:linear-gradient(180deg,#69db7c,#2f9e44); box-shadow:0 5px 0 #1e6b2e,0 9px 16px rgba(0,0,0,.3); }
+  .btn.pulse { animation:btnPulse .6s ease 4; }
+  @keyframes btnPulse { 0%,100%{filter:brightness(1);} 50%{filter:brightness(1.45);} }
+  details.howto { margin:16px auto 0; max-width:560px; background:rgba(10,18,40,.4);
+    border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:10px 16px; font-size:14px; line-height:1.75; color:#dbe7ff; }
+  details.howto summary { cursor:pointer; font-weight:800; color:#fff; font-size:15px; }
+  .overlay { position:fixed; inset:0; background:rgba(8,12,30,.66); display:none;
+    align-items:center; justify-content:center; z-index:20; padding:18px; }
+  .overlay.show { display:flex; }
+  .panel { background:linear-gradient(180deg,#fff8e6,#ffe9bf); color:#5b3a00; border-radius:26px;
+    padding:26px 28px; text-align:center; max-width:380px; width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.5); animation:pop .45s cubic-bezier(.34,1.56,.64,1); }
+  .panel h2 { font-size:28px; margin-bottom:4px; }
+  .panel .starRow { font-size:42px; letter-spacing:6px; margin:6px 0; }
+  .panel .starRow .off { filter:grayscale(1); opacity:.35; }
+  .panel p { font-size:16px; line-height:1.7; }
+  .panel .btn { margin-top:16px; font-size:18px; padding:14px 30px; }
+  .confetti { position:fixed; top:-16px; width:10px; height:16px; z-index:30; pointer-events:none;
+    animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
+  @media (max-width:480px){
+    h1{font-size:27px;}
+    .tube{width:46px;height:140px;}
+    .rim{width:52px;}
+    .btn{min-width:92px;padding:12px 12px;font-size:15px;}
+    .hud .cell{min-width:62px;padding:5px 8px;}
+  }
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="soundBtn" id="soundBtn" title="音效开关">🔊</button>
+  </div>
+  <h1>🧪 <span class="rainbow">彩虹倒水</span>大作战</h1>
+  <div class="subtitle">点一瓶水，再点另一瓶，把每种颜色都归到一瓶里！</div>
+
+  <div class="hud">
+    <div class="cell"><div class="k">关卡</div><div class="v" id="hudLevel">1</div></div>
+    <div class="cell"><div class="k">分数</div><div class="v" id="hudScore">0</div></div>
+    <div class="cell"><div class="k">步数</div><div class="v" id="hudMoves">0</div></div>
+    <div class="cell"><div class="k">最优步数</div><div class="v" id="hudPar">-</div></div>
+    <div class="cell"><div class="k">最高分</div><div class="v" id="hudBest">0</div></div>
+  </div>
+  <div class="msg" id="msg">点一个瓶子，把它拿起来 👆</div>
+
+  <div class="board">
+    <div class="grid" id="grid"></div>
+    <div class="shelf"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="undoBtn">↩️ 悔一步</button>
+    <button class="btn green" id="hintBtn">💡 提示</button>
+    <button class="btn warn" id="extraBtn">🧪 加空瓶</button>
+    <button class="btn" id="restartBtn">🔄 重开本关</button>
+    <button class="btn" id="newBtn">🎲 换一题</button>
+  </div>
+
+  <details class="howto">
+    <summary>📖 怎么玩</summary>
+    点一个瓶子把它拿起来，再点另一个瓶子倒水。只能倒进<b>空瓶</b>，或倒在<b>同颜色</b>的水上面；
+    一次会倒出顶部连着的同色水（瓶子满了就倒不下了）。每种颜色集满一瓶就自动封瓶，
+    全部封好过关！关卡越往后颜色越多（4 色 → 8 色）。<br>
+    计分：倒一次 +10 分，封好一瓶 +100 分，过关奖励 300 分起，步数越接近「最优步数」奖励越多、星级越高。<br>
+    卡住了可以用「💡 提示」（真能走通的一步）、「↩️ 悔一步」，或每关一次的「🧪 加空瓶」救场。<br>
+    键盘：数字键 1–9、0 选瓶子，方向键移动光标 + 回车/空格确认，U 悔一步，H 提示，R 重开。
+  </details>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h2 id="winTitle">🎉 过关啦！</h2>
+    <div class="starRow" id="winStars">⭐⭐⭐</div>
+    <p id="winText"></p>
+    <button class="btn green" id="nextBtn">下一关 →</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var CAP = 4;
+var COLORS = [
+  { name:"红", sym:"♥", light:"#ff8787", dark:"#e03131" },
+  { name:"橙", sym:"●", light:"#ffc078", dark:"#e8590c" },
+  { name:"黄", sym:"☀", light:"#ffe066", dark:"#e8a100" },
+  { name:"绿", sym:"✿", light:"#8ce99a", dark:"#2f9e44" },
+  { name:"青", sym:"◆", light:"#66d9e8", dark:"#0b7285" },
+  { name:"蓝", sym:"▲", light:"#74c0fc", dark:"#1971c2" },
+  { name:"紫", sym:"★", light:"#b197fc", dark:"#6741d9" },
+  { name:"粉", sym:"☾", light:"#faa2c1", dark:"#c2255c" }
+];
+
+var level = 1, score = 0, best = 0, moves = 0, par = 0;
+var tubes = [], initialTubes = [], selected = -1, focusIdx = 0;
+var undoStack = [], extraUsed = false, busy = false, won = false;
+var levelStartScore = 0, soundOn = true, hintPair = null;
+
+try {
+  level = Math.max(1, parseInt(localStorage.getItem("waterSortLevel") || "1", 10) || 1);
+  best = parseInt(localStorage.getItem("waterSortBest") || "0", 10) || 0;
+  soundOn = localStorage.getItem("waterSortSound") !== "0";
+} catch (e) {}
+
+var gridEl = document.getElementById("grid");
+var msgEl = document.getElementById("msg");
+
+/* ---------- sound ---------- */
+var audioCtx = null;
+function beep(freq, dur, type, vol, delay) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function sndPick(){ beep(620, .09, "sine", .1); }
+function sndPour(n){ for (var i=0;i<n;i++) beep(520 - i*90, .13, "sine", .13, i*.09); }
+function sndBad(){ beep(180, .16, "square", .06); }
+function sndDone(){ [660,880,1100].forEach(function(f,i){ beep(f,.16,"triangle",.14,i*.09); }); }
+function sndWin(){ [523,659,784,1047,1319].forEach(function(f,i){ beep(f,.28,"triangle",.15,i*.13); }); }
+
+/* ---------- core logic ---------- */
+function colorsForLevel(lv){ return Math.min(8, 4 + Math.floor((lv - 1) / 3)); }
+function topColor(t){ return t.length ? t[t.length - 1] : -1; }
+function topSeg(t){
+  if (!t.length) return 0;
+  var c = topColor(t), n = 0;
+  for (var i = t.length - 1; i >= 0 && t[i] === c; i--) n++;
+  return n;
+}
+function isDoneTube(t){ return t.length === CAP && t.every(function(c){ return c === t[0]; }); }
+function isSolved(state){
+  return state.every(function(t){ return t.length === 0 || isDoneTube(t); });
+}
+function canPour(state, a, b){
+  if (a === b || !state[a].length || state[b].length >= CAP) return 0;
+  if (state[b].length && topColor(state[b]) !== topColor(state[a])) return 0;
+  return Math.min(topSeg(state[a]), CAP - state[b].length);
+}
+function legalMoves(state){
+  var res = [];
+  for (var a = 0; a < state.length; a++) {
+    if (!state[a].length || isDoneTube(state[a])) continue;
+    for (var b = 0; b < state.length; b++) {
+      var n = canPour(state, a, b);
+      if (!n) continue;
+      if (!state[b].length && topSeg(state[a]) === state[a].length) continue; // 整瓶单色搬进空瓶没意义
+      res.push([a, b, n]);
+    }
+  }
+  return res;
+}
+/* BFS 求解：返回 {depth, first:[a,b]} 或 null（超上限/无解） */
+function solve(state, maxNodes){
+  if (isSolved(state)) return { depth:0, first:null };
+  function keyOf(s){ return s.map(function(t){ return t.join(","); }).sort().join("|"); }
+  var seen = {}; seen[keyOf(state)] = 1;
+  var frontier = [{ s:state, first:null }], depth = 0, nodes = 0;
+  while (frontier.length) {
+    depth++;
+    var next = [];
+    for (var fi = 0; fi < frontier.length; fi++) {
+      var cur = frontier[fi], ms = legalMoves(cur.s);
+      for (var mi = 0; mi < ms.length; mi++) {
+        var a = ms[mi][0], b = ms[mi][1], n = ms[mi][2];
+        var ns = cur.s.map(function(t){ return t.slice(); });
+        for (var k = 0; k < n; k++) ns[b].push(ns[a].pop());
+        var kk = keyOf(ns);
+        if (seen[kk]) continue;
+        seen[kk] = 1;
+        var first = cur.first || [a, b];
+        if (isSolved(ns)) return { depth:depth, first:first };
+        next.push({ s:ns, first:first });
+        if (++nodes > maxNodes) return null;
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+function genPuzzle(colors){
+  for (var attempt = 0; attempt < 60; attempt++) {
+    var units = [], c, k, i, j;
+    for (c = 0; c < colors; c++) for (k = 0; k < CAP; k++) units.push(c);
+    for (i = units.length - 1; i > 0; i--) {
+      j = Math.floor(Math.random() * (i + 1));
+      var tmp = units[i]; units[i] = units[j]; units[j] = tmp;
+    }
+    var t = [];
+    for (i = 0; i < colors; i++) t.push(units.slice(i * CAP, i * CAP + CAP));
+    t.push([]); t.push([]);
+    if (t.some(isDoneTube)) continue;
+    var mixed = t.filter(function(x){ return x.length && x.some(function(y){ return y !== x[0]; }); }).length;
+    if (mixed < colors - 1) continue;
+    var sol = solve(t, 260000);
+    if (sol && sol.depth >= colors * 2) return { tubes:t, par:sol.depth };
+  }
+  /* 极小概率兜底：固定题面（4 色） */
+  return { tubes:[[0,1,2,3],[3,2,1,0],[1,0,3,2],[2,3,0,1],[],[]], par:12 };
+}
+
+/* ---------- game flow ---------- */
+function saveProgress(){
+  try {
+    localStorage.setItem("waterSortLevel", String(level));
+    localStorage.setItem("waterSortBest", String(best));
+  } catch (e) {}
+}
+function startLevel(lv, keepScore){
+  level = lv;
+  if (!keepScore) { score = 0; }
+  levelStartScore = score;
+  var p = genPuzzle(colorsForLevel(level));
+  tubes = p.tubes.map(function(t){ return t.slice(); });
+  initialTubes = p.tubes.map(function(t){ return t.slice(); });
+  par = p.par;
+  resetRound();
+  setMsg("第 " + level + " 关 · " + colorsForLevel(level) + " 种颜色，点一个瓶子开始 👆");
+  saveProgress();
+}
+function resetRound(){
+  moves = 0; selected = -1; focusIdx = 0;
+  undoStack = []; extraUsed = false; busy = false; won = false; hintPair = null;
+  document.getElementById("overlay").classList.remove("show");
+  render();
+}
+function restartLevel(){
+  tubes = initialTubes.map(function(t){ return t.slice(); });
+  score = levelStartScore;
+  resetRound();
+  setMsg("重新开始本关，加油！💪");
+}
+function setMsg(s){ msgEl.textContent = s; }
+
+function render(freshTube, freshCount){
+  var n = tubes.length;
+  var cols = n <= 6 ? n : Math.ceil(n / 2);
+  gridEl.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+  gridEl.innerHTML = "";
+  tubes.forEach(function(t, idx){
+    var wrap = document.createElement("div");
+    wrap.className = "tubeWrap";
+    if (idx === selected) wrap.classList.add("sel");
+    if (idx === focusIdx) wrap.classList.add("focused");
+    if (isDoneTube(t)) wrap.classList.add("done");
+    if (hintPair && (hintPair[0] === idx || hintPair[1] === idx)) wrap.classList.add("hintPulse");
+    wrap.setAttribute("data-idx", idx);
+    var cork = document.createElement("div"); cork.className = "cork";
+    var rim = document.createElement("div"); rim.className = "rim";
+    var tube = document.createElement("div"); tube.className = "tube";
+    var liquid = document.createElement("div"); liquid.className = "liquid";
+    t.forEach(function(c, ui){
+      var u = document.createElement("div");
+      u.className = "unit" + (ui === t.length - 1 ? " topUnit" : "");
+      if (idx === freshTube && ui >= t.length - (freshCount || 0)) u.classList.add("fresh");
+      u.style.background = "linear-gradient(180deg," + COLORS[c].light + "," + COLORS[c].dark + ")";
+      u.textContent = COLORS[c].sym;
+      liquid.appendChild(u);
+    });
+    tube.appendChild(liquid);
+    var badge = document.createElement("div"); badge.className = "badge"; badge.textContent = "✓";
+    var no = document.createElement("div"); no.className = "tubeNo"; no.textContent = (idx + 1) + " 号瓶";
+    wrap.appendChild(cork); wrap.appendChild(rim); wrap.appendChild(tube);
+    wrap.appendChild(badge); wrap.appendChild(no);
+    wrap.addEventListener("click", function(){ onTube(idx); });
+    gridEl.appendChild(wrap);
+  });
+  document.getElementById("hudLevel").textContent = level;
+  document.getElementById("hudScore").textContent = score;
+  document.getElementById("hudMoves").textContent = moves;
+  document.getElementById("hudPar").textContent = par;
+  document.getElementById("hudBest").textContent = best;
+  document.getElementById("undoBtn").disabled = !undoStack.length || busy;
+  document.getElementById("extraBtn").disabled = extraUsed || busy || won;
+  document.getElementById("extraBtn").textContent = extraUsed ? "🧪 空瓶已用" : "🧪 加空瓶";
+}
+function shake(idx){
+  var el = gridEl.children[idx];
+  if (!el) return;
+  el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+}
+function spawnDrops(idx, colorIdx){
+  var el = gridEl.children[idx];
+  if (!el) return;
+  for (var i = 0; i < 6; i++) {
+    var d = document.createElement("div");
+    d.className = "drop";
+    d.style.background = COLORS[colorIdx].dark;
+    d.style.left = (38 + Math.random() * 24) + "%";
+    d.style.top = (18 + Math.random() * 10) + "px";
+    d.style.animationDelay = (i * 0.05) + "s";
+    el.appendChild(d);
+    (function(node){ setTimeout(function(){ node.remove(); }, 900); })(d);
+  }
+}
+
+function onTube(idx){
+  if (busy || won) return;
+  focusIdx = idx;
+  hintPair = null;
+  if (selected === -1) {
+    if (!tubes[idx].length) { setMsg("这是个空瓶子，选一瓶有水的吧 🫙"); shake(idx); sndBad(); render(); return; }
+    if (isDoneTube(tubes[idx])) { setMsg("这瓶已经封好啦，不用再动它 🎉"); shake(idx); render(); return; }
+    selected = idx; sndPick();
+    setMsg("拿起了 " + (idx + 1) + " 号瓶（" + COLORS[topColor(tubes[idx])].name + "水），再点要倒进的瓶子");
+    render(); return;
+  }
+  if (idx === selected) {
+    selected = -1; setMsg("把瓶子放回去了，再点一个瓶子吧 👆"); render(); return;
+  }
+  var a = selected, b = idx;
+  var n = canPour(tubes, a, b);
+  if (!n) {
+    if (tubes[b].length >= CAP) {
+      setMsg((b + 1) + " 号瓶已经满了，倒不进去 🙅"); shake(b); sndBad(); render(); return;
+    }
+    /* 颜色不对：改拿这一瓶 */
+    selected = b; sndPick();
+    setMsg("颜色对不上，改拿 " + (b + 1) + " 号瓶（" + COLORS[topColor(tubes[b])].name + "水）");
+    render(); return;
+  }
+  doPour(a, b, n);
+}
+function doPour(a, b, n){
+  busy = true;
+  var colorIdx = topColor(tubes[a]);
+  var srcEl = gridEl.children[a], dstEl = gridEl.children[b];
+  if (srcEl && dstEl) {
+    var tilt = dstEl.offsetLeft >= srcEl.offsetLeft ? "40deg" : "-40deg";
+    srcEl.style.setProperty("--tilt", tilt);
+    srcEl.classList.add("pouring");
+  }
+  sndPour(n);
+  setTimeout(function(){
+    undoStack.push({
+      tubes: tubes.map(function(t){ return t.slice(); }),
+      score: score, moves: moves
+    });
+    for (var k = 0; k < n; k++) tubes[b].push(tubes[a].pop());
+    moves++; score += 10;
+    selected = -1; busy = false;
+    var completedNow = isDoneTube(tubes[b]);
+    if (completedNow) {
+      score += 100;
+      sndDone();
+      setMsg("🎉 " + COLORS[colorIdx].name + "水集满一瓶，封瓶！+100 分");
+      confetti(26);
+    } else {
+      setMsg("把" + COLORS[colorIdx].name + "水倒进了 " + (b + 1) + " 号瓶（+" + (n > 1 ? n + " 格，" : "") + "10 分）");
+    }
+    if (score > best) { best = score; saveProgress(); }
+    render(b, n);
+    spawnDrops(b, colorIdx);
+    if (isSolved(tubes)) { onWin(); return; }
+    if (!legalMoves(tubes).length) {
+      setMsg("😵 没地方可倒了！试试「悔一步」或「加空瓶」救场");
+      sndBad();
+      ["undoBtn","extraBtn"].forEach(function(id){
+        var el = document.getElementById(id);
+        el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+      });
+    }
+  }, 330);
+}
+function onWin(){
+  won = true;
+  var bonus = 300 + Math.max(0, par * 2 - moves) * 10;
+  score += bonus;
+  if (score > best) best = score;
+  saveProgress();
+  sndWin(); confetti(90);
+  var stars = moves <= par + 5 ? 3 : (moves <= Math.ceil(par * 1.6) ? 2 : 1);
+  var starHtml = "";
+  for (var i = 0; i < 3; i++) starHtml += i < stars ? "⭐" : "<span class='off'>⭐</span>";
+  document.getElementById("winStars").innerHTML = starHtml;
+  document.getElementById("winTitle").textContent = "🎉 第 " + level + " 关过关啦！";
+  document.getElementById("winText").innerHTML =
+    "用了 <b>" + moves + "</b> 步（最优 " + par + " 步）<br>过关奖励 <b>+" + bonus + "</b> 分 · 总分 <b>" + score + "</b>";
+  render();
+  setTimeout(function(){ document.getElementById("overlay").classList.add("show"); }, 650);
+}
+function confetti(count){
+  var palette = COLORS.map(function(c){ return c.dark; });
+  for (var i = 0; i < count; i++) {
+    var d = document.createElement("div");
+    d.className = "confetti";
+    d.style.left = Math.random() * 100 + "vw";
+    d.style.background = palette[i % palette.length];
+    d.style.borderRadius = Math.random() > .5 ? "50%" : "2px";
+    d.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
+    d.style.animationDelay = (Math.random() * .5) + "s";
+    document.body.appendChild(d);
+    (function(node){ setTimeout(function(){ node.remove(); }, 4200); })(d);
+  }
+}
+
+/* ---------- controls ---------- */
+document.getElementById("undoBtn").addEventListener("click", function(){
+  if (busy || !undoStack.length) return;
+  var prev = undoStack.pop();
+  tubes = prev.tubes; score = prev.score; moves = prev.moves;
+  selected = -1; won = false; hintPair = null;
+  document.getElementById("overlay").classList.remove("show");
+  setMsg("悔了一步，重新想想 🤔");
+  beep(440, .1, "sine", .1);
+  render();
+});
+document.getElementById("hintBtn").addEventListener("click", function(){
+  if (busy || won) return;
+  setMsg("想一想… 🤔");
+  setTimeout(function(){
+    var sol = solve(tubes, 400000);
+    if (sol && sol.first) {
+      hintPair = sol.first;
+      selected = -1;
+      setMsg("💡 把 " + (sol.first[0] + 1) + " 号瓶的" +
+        COLORS[topColor(tubes[sol.first[0]])].name + "水倒进 " + (sol.first[1] + 1) + " 号瓶");
+      beep(880, .12, "triangle", .12);
+    } else if (sol && !sol.first) {
+      setMsg("已经全部封好啦 🎉");
+    } else {
+      setMsg("这局从这里走不通了，试试「悔一步」或「加空瓶」🙏");
+      sndBad();
+    }
+    render();
+  }, 30);
+});
+document.getElementById("extraBtn").addEventListener("click", function(){
+  if (busy || won || extraUsed) return;
+  extraUsed = true;
+  tubes.push([]);
+  setMsg("加了一个空瓶，腾挪空间大多了 🧪");
+  beep(740, .14, "triangle", .12);
+  render();
+});
+document.getElementById("restartBtn").addEventListener("click", function(){
+  if (busy) return;
+  restartLevel();
+});
+document.getElementById("newBtn").addEventListener("click", function(){
+  if (busy) return;
+  score = levelStartScore;
+  startLevel(level, true);
+  setMsg("换了一道新题，第 " + level + " 关 🎲");
+});
+document.getElementById("nextBtn").addEventListener("click", function(){
+  startLevel(level + 1, true);
+});
+var soundBtn = document.getElementById("soundBtn");
+function paintSound(){ soundBtn.textContent = soundOn ? "🔊" : "🔇"; }
+soundBtn.addEventListener("click", function(){
+  soundOn = !soundOn; paintSound();
+  try { localStorage.setItem("waterSortSound", soundOn ? "1" : "0"); } catch (e) {}
+  if (soundOn) sndPick();
+});
+paintSound();
+
+document.addEventListener("keydown", function(ev){
+  if (busy) return;
+  var k = ev.key;
+  if (k >= "1" && k <= "9") { var i = parseInt(k, 10) - 1; if (i < tubes.length) onTube(i); return; }
+  if (k === "0") { if (9 < tubes.length) onTube(9); return; }
+  if (k === "ArrowRight" || k === "ArrowDown") { focusIdx = (focusIdx + 1) % tubes.length; render(); ev.preventDefault(); return; }
+  if (k === "ArrowLeft" || k === "ArrowUp") { focusIdx = (focusIdx - 1 + tubes.length) % tubes.length; render(); ev.preventDefault(); return; }
+  if (k === "Enter" || k === " ") { onTube(focusIdx); ev.preventDefault(); return; }
+  if (k === "u" || k === "U") document.getElementById("undoBtn").click();
+  if (k === "h" || k === "H") document.getElementById("hintBtn").click();
+  if (k === "r" || k === "R") document.getElementById("restartBtn").click();
+});
+
+startLevel(level, false);
+
+/* 测试钩子（不影响游玩） */
+window.__waterSort = {
+  getState: function(){ return { level:level, score:score, moves:moves, par:par,
+    tubes:tubes.map(function(t){ return t.slice(); }), selected:selected, won:won }; },
+  onTube: onTube,
+  solve: solve,
+  legalMoves: legalMoves,
+  isSolved: isSolved,
+  startLevel: startLevel,
+  setTubes: function(t, p){ tubes = t.map(function(x){ return x.slice(); });
+    initialTubes = tubes.map(function(x){ return x.slice(); });
+    if (p) par = p; levelStartScore = score; resetRound(); }
+};
+})();
+</script>
+</body>
+</html>
