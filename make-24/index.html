@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>24点大作战</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -5%,rgba(255,215,120,.28),transparent 60%),
+      radial-gradient(ellipse 120% 90% at 50% 38%,#12805f 0%,#0b6b4f 42%,#06402f 78%,#042a1f 100%);
+    color:#fff;min-height:100vh;overflow-x:hidden;
+  }
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;
+    background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.4px);background-size:26px 26px}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 16px 34px;position:relative;z-index:1}
+  .topbar{display:flex;justify-content:space-between;align-items:center}
+  .back{color:#ffe9a8;text-decoration:none;font-weight:700;font-size:16px;background:rgba(0,0,0,.28);
+    padding:9px 15px;border-radius:999px;border:1px solid rgba(255,233,168,.45)}
+  .back:active{transform:scale(.96)}
+  .iconBtn{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:19px;
+    width:44px;height:44px;border-radius:50%;cursor:pointer}
+  h1{text-align:center;font-size:40px;letter-spacing:2px;margin:10px 0 2px;color:#ffe9a8;
+    text-shadow:0 3px 0 #9a6b12,0 8px 24px rgba(0,0,0,.5)}
+  .sub{text-align:center;color:#d8f3e6;font-size:14.5px;line-height:1.65;margin-bottom:12px}
+  .sub b{color:#ffe9a8}
+  .diffRow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .diff{border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.25);color:#eafff4;font-size:15px;font-weight:700;
+    padding:9px 16px;border-radius:999px;cursor:pointer;transition:.15s}
+  .diff.on{background:linear-gradient(180deg,#ffd968,#f0a832);color:#5a3800;border-color:#ffe9a8;
+    box-shadow:0 4px 14px rgba(240,168,50,.45)}
+  .diff:active{transform:scale(.95)}
+  .hud{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:10px}
+  .hud .cell{background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.22);border-radius:14px;
+    text-align:center;padding:7px 2px 6px}
+  .hud .lab{font-size:11px;color:#bfe6d4;letter-spacing:1px}
+  .hud .val{font-size:20px;font-weight:800;color:#fff;line-height:1.25}
+  .hud .val.gold{color:#ffd968}
+  .hud .val.danger{color:#ff7b6b;animation:pulse .6s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.14)}}
+  .dots{display:flex;gap:6px;justify-content:center;margin:2px 0 12px}
+  .dot{width:22px;height:10px;border-radius:999px;background:rgba(255,255,255,.22);transition:.25s}
+  .dot.now{background:#ffd968;box-shadow:0 0 10px rgba(255,217,104,.8)}
+  .dot.good{background:#3ddc84}
+  .dot.bad{background:#ff6b5e}
+  #msg{min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center;
+    background:rgba(0,0,0,.34);border:1px solid rgba(255,233,168,.35);border-radius:16px;
+    padding:9px 14px;font-size:16.5px;font-weight:700;line-height:1.5;color:#fff7dd;margin-bottom:14px}
+  #msg .hl{color:#ffd968}
+  #tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;min-height:308px;align-content:flex-start}
+  .tile{position:relative;width:calc(50% - 8px);max-width:196px;aspect-ratio:3/3.9;border:none;cursor:pointer;
+    border-radius:18px;background:linear-gradient(160deg,#ffffff 0%,#fdf6e3 70%,#f3e5c3 100%);
+    box-shadow:0 10px 22px rgba(0,0,0,.42),inset 0 0 0 2px rgba(160,120,40,.18);
+    transition:transform .16s,box-shadow .16s;font-family:inherit;padding:0;overflow:hidden}
+  .tile::after{content:"";position:absolute;inset:7px;border:2px solid rgba(160,120,40,.22);border-radius:12px;pointer-events:none}
+  #tiles.count1 .tile{width:60%}
+  .tile.red{color:#d63031}.tile.black{color:#23272e}
+  .tile .corner{position:absolute;top:9px;left:12px;text-align:center;line-height:1.02;font-weight:800}
+  .tile .corner .rk{font-size:27px;display:block}
+  .tile .corner .st{font-size:20px;display:block}
+  .tile .corner.br{top:auto;left:auto;bottom:9px;right:12px;transform:rotate(180deg)}
+  .tile .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px}
+  .tile .bigSuit{font-size:76px;line-height:1;text-shadow:0 4px 10px rgba(0,0,0,.14)}
+  .tile .bigRank{font-size:64px;font-weight:900;line-height:1}
+  .tile .faceSuit{font-size:34px;line-height:1}
+  .tile .numBadge{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;
+    background:rgba(6,64,47,.82);color:#ffe9a8;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;z-index:2}
+  .tile.result{background:linear-gradient(160deg,#ffe9a8 0%,#ffd968 45%,#f0a832 100%);color:#5a3800;
+    box-shadow:0 10px 24px rgba(0,0,0,.42),0 0 0 2px rgba(255,233,168,.75),inset 0 0 0 2px rgba(122,78,0,.25)}
+  .tile.result::after{border-color:rgba(122,78,0,.35)}
+  .tile .resVal{font-size:58px;font-weight:900;line-height:1.05}
+  .tile .resExpr{font-size:16px;font-weight:700;color:#7a4e00;word-break:break-all;line-height:1.35;max-width:100%}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.08}
+  .frac .fn{border-bottom:4px solid currentColor;padding:0 8px}
+  .frac .fd{padding:0 8px}
+  .tile.selected{transform:translateY(-10px) scale(1.035);
+    box-shadow:0 20px 30px rgba(0,0,0,.5),0 0 0 4px #ffd968,0 0 26px rgba(255,217,104,.85)}
+  .tile.hintFlash{animation:hintPulse .45s ease-in-out 4}
+  @keyframes hintPulse{0%,100%{box-shadow:0 10px 22px rgba(0,0,0,.42)}50%{box-shadow:0 0 0 5px #3ddc84,0 0 30px rgba(61,220,132,.95);transform:translateY(-7px)}}
+  .tile.pop{animation:pop .32s ease}
+  @keyframes pop{0%{transform:scale(.55) rotate(-4deg)}60%{transform:scale(1.09) rotate(2deg)}100%{transform:scale(1)}}
+  .tile.deal{animation:deal .42s ease backwards}
+  @keyframes deal{from{transform:translateY(-46px) rotate(-7deg);opacity:0}to{transform:none;opacity:1}}
+  .shake{animation:shake .38s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(7px)}80%{transform:translateX(-4px)}}
+  .ops{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0 12px}
+  .op{height:66px;border-radius:18px;border:2px solid rgba(255,255,255,.4);cursor:pointer;
+    background:linear-gradient(180deg,#1d9e75,#0f7a5c);color:#fff;font-size:34px;font-weight:900;
+    box-shadow:0 7px 0 #06402f,0 12px 20px rgba(0,0,0,.35);transition:.12s;font-family:inherit}
+  .op:active{transform:translateY(4px);box-shadow:0 3px 0 #06402f}
+  .op.on{background:linear-gradient(180deg,#ffd968,#f0a832);color:#5a3800;border-color:#ffe9a8;
+    box-shadow:0 7px 0 #9a6b12,0 0 24px rgba(255,217,104,.8)}
+  .op.hintFlash{animation:hintPulse .45s ease-in-out 4}
+  .op:disabled{opacity:.38;cursor:default}
+  .actions{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .act{min-height:56px;border-radius:15px;border:1px solid rgba(255,255,255,.38);cursor:pointer;
+    background:rgba(0,0,0,.34);color:#eafff4;font-size:14.5px;font-weight:700;line-height:1.3;
+    font-family:inherit;padding:6px 2px;transition:.12s}
+  .act:active{transform:scale(.94)}
+  .act:disabled{opacity:.38;cursor:default}
+  .act small{display:block;font-size:11px;color:#ffd968;font-weight:700}
+  #steps{margin-top:14px;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;min-height:34px}
+  .step{background:rgba(255,233,168,.16);border:1px solid rgba(255,233,168,.45);color:#ffe9a8;
+    border-radius:999px;padding:6px 13px;font-size:14.5px;font-weight:700}
+  .howto{margin-top:18px;background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.18);border-radius:16px;
+    padding:13px 16px;font-size:13.5px;line-height:1.85;color:#d8f3e6}
+  .howto b{color:#ffe9a8}
+  #overlay{position:fixed;inset:0;background:rgba(2,26,19,.72);display:none;align-items:center;justify-content:center;
+    z-index:50;padding:20px;backdrop-filter:blur(3px)}
+  #overlay.show{display:flex}
+  .panel{background:linear-gradient(165deg,#fffdf4,#fdf0cd);color:#33302a;border-radius:24px;max-width:420px;width:100%;
+    text-align:center;padding:28px 24px 24px;box-shadow:0 24px 60px rgba(0,0,0,.55);animation:pop .3s ease}
+  .panel h2{font-size:29px;margin-bottom:8px;color:#06402f}
+  .panel .stars{font-size:42px;letter-spacing:6px;margin:6px 0}
+  .panel .stats{font-size:16px;line-height:2;color:#55503f}
+  .panel .stats b{color:#b97a08;font-size:19px}
+  .panel .btns{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .bigBtn{height:56px;border:none;border-radius:16px;font-size:18px;font-weight:900;cursor:pointer;font-family:inherit;
+    background:linear-gradient(180deg,#ffd968,#f0a832);color:#5a3800;box-shadow:0 6px 0 #9a6b12}
+  .bigBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #9a6b12}
+  .ghostBtn{height:50px;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;
+    background:transparent;border:2px solid #0b6b4f;color:#0b6b4f;text-decoration:none;
+    display:flex;align-items:center;justify-content:center}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+  .conf{position:absolute;top:-14px;width:10px;height:16px;border-radius:3px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translate(var(--dx),108vh) rotate(720deg);opacity:.15}}
+  @media (max-width:400px){
+    h1{font-size:34px}.hud .val{font-size:17px}.tile .bigSuit{font-size:60px}.tile .resVal{font-size:46px}
+    .tile .corner .rk{font-size:22px}.act{font-size:13px}#tiles{min-height:262px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="iconBtn" id="soundBtn" aria-label="音效开关">🔊</button>
+  </div>
+  <h1>🂡 24点大作战</h1>
+  <p class="sub">四张牌全用上，加减乘除算出 <b>24</b>！<br>点一张牌 → 点运算符 → 点第二张牌，两张牌就会合并成新数字。</p>
+
+  <div class="diffRow" id="diffRow">
+    <button class="diff" data-diff="easy">🌱 简单 · 1–9</button>
+    <button class="diff on" data-diff="normal">⭐ 普通 · 1–13</button>
+    <button class="diff" data-diff="hard">🔥 困难 · 解法少</button>
+  </div>
+
+  <div class="hud">
+    <div class="cell"><div class="lab">分数</div><div class="val gold" id="hudScore">0</div></div>
+    <div class="cell"><div class="lab">题目</div><div class="val" id="hudQ">1/10</div></div>
+    <div class="cell"><div class="lab">⏱ 剩余</div><div class="val" id="hudTime">90</div></div>
+    <div class="cell"><div class="lab">🔥 连对</div><div class="val" id="hudStreak">0</div></div>
+    <div class="cell"><div class="lab">🏆 最高</div><div class="val" id="hudBest">0</div></div>
+  </div>
+  <div class="dots" id="dots"></div>
+
+  <div id="msg">点一张牌开始吧！</div>
+  <div id="tiles"></div>
+
+  <div class="ops" id="ops">
+    <button class="op" data-op="+" aria-label="加">＋</button>
+    <button class="op" data-op="-" aria-label="减">－</button>
+    <button class="op" data-op="*" aria-label="乘">×</button>
+    <button class="op" data-op="/" aria-label="除">÷</button>
+  </div>
+
+  <div class="actions">
+    <button class="act" id="undoBtn">↩️ 悔一步</button>
+    <button class="act" id="resetBtn">🔄 重算</button>
+    <button class="act" id="hintBtn">💡 提示<small>−30 分</small></button>
+    <button class="act" id="skipBtn">⏭️ 跳过</button>
+    <button class="act" id="pauseBtn">⏸️ 暂停</button>
+  </div>
+
+  <div id="steps"></div>
+
+  <div class="howto">
+    <b>玩法：</b>一局 10 题，每题限时 90 秒（困难 120 秒），四张牌每张都要用上、只能用一次。
+    算对得 100 分 + 剩余秒数奖励，连对还有额外加分；提示会告诉你真能走通的第一步（每题最多 2 次）。
+    中间可以出现分数，比如经典难题 3、3、8、8 就要先算 8÷3。<br>
+    <b>键盘：</b>1–4 选牌，+ − * / 选运算符，U 悔一步，R 重算，H 提示，空格暂停。
+  </div>
+</div>
+
+<div id="overlay"><div class="panel" id="panel"></div></div>
+<div id="confetti"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+var TOTAL_Q=10;
+var DIFFS={
+  easy:{label:'简单',min:1,max:9,time:90},
+  normal:{label:'普通',min:1,max:13,time:90},
+  hard:{label:'困难',min:1,max:13,time:120}
+};
+var SUITS=[{s:'♠',red:false},{s:'♥',red:true},{s:'♦',red:true},{s:'♣',red:false}];
+var OP_SYM={'+':'＋','-':'－','*':'×','/':'÷'};
+var OP_PREC={'+':1,'-':1,'*':2,'/':2};
+
+/* ---------- rational arithmetic ---------- */
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a||1;}
+function rat(num,den){
+  if(den<0){num=-num;den=-den;}
+  var g=gcd(num,den);return{num:num/g,den:den/g};
+}
+function calc(a,op,b){
+  if(op==='+')return rat(a.num*b.den+b.num*a.den,a.den*b.den);
+  if(op==='-')return rat(a.num*b.den-b.num*a.den,a.den*b.den);
+  if(op==='*')return rat(a.num*b.num,a.den*b.den);
+  if(op==='/'){if(b.num===0)return null;return rat(a.num*b.den,a.den*b.num);}
+  return null;
+}
+function fmtVal(v){
+  if(v.den===1)return String(v.num);
+  return v.num+'/'+v.den;
+}
+function fmtValNice(v){
+  if(v.den===1)return String(v.num);
+  var dec=Math.round(v.num/v.den*100)/100;
+  return v.num+'/'+v.den+'（'+dec+'）';
+}
+function operand(node,isRight,op){
+  var p=OP_PREC[op];
+  var need=node.prec<p||(isRight&&node.prec===p&&(op==='-'||op==='/'))||node.expr.charAt(0)==='-';
+  return need?'('+node.expr+')':node.expr;
+}
+function combineNode(a,op,b){
+  var v=calc(a,op,b);if(!v)return null;
+  return{num:v.num,den:v.den,prec:OP_PREC[op],
+    expr:operand(a,false,op)+' '+OP_SYM[op]+' '+operand(b,true,op)};
+}
+
+/* ---------- solver ---------- */
+function solveList(list){
+  if(list.length===1)return(list[0].num===24&&list[0].den===1)?list[0].expr:null;
+  var seen={};
+  for(var i=0;i<list.length;i++)for(var j=0;j<list.length;j++){
+    if(i===j)continue;
+    var rest=[];
+    for(var k=0;k<list.length;k++)if(k!==i&&k!==j)rest.push(list[k]);
+    var ops=['+','-','*','/'];
+    for(var o=0;o<ops.length;o++){
+      var op=ops[o];
+      if((op==='+'||op==='*')&&i>j)continue;
+      var merged=combineNode(list[i],op,list[j]);
+      if(!merged)continue;
+      var next=rest.concat([merged]);
+      var key=next.map(function(n){return n.num+'/'+n.den;}).sort().join(',');
+      if(seen[key])continue;seen[key]=1;
+      var r=solveList(next);
+      if(r)return r;
+    }
+  }
+  return null;
+}
+function findHintMove(list){
+  var ops=['+','-','*','/'];
+  for(var i=0;i<list.length;i++)for(var j=0;j<list.length;j++){
+    if(i===j)continue;
+    var rest=[];
+    for(var k=0;k<list.length;k++)if(k!==i&&k!==j)rest.push(list[k]);
+    for(var o=0;o<ops.length;o++){
+      var op=ops[o];
+      if((op==='+'||op==='*')&&i>j)continue;
+      var merged=combineNode(list[i],op,list[j]);
+      if(!merged)continue;
+      if(solveList(rest.concat([merged]))!==null)
+        return{i:i,j:j,op:op,result:merged};
+    }
+  }
+  return null;
+}
+function countSolutions(list,cap){
+  if(list.length===1)return(list[0].num===24&&list[0].den===1)?1:0;
+  var total=0,ops=['+','-','*','/'];
+  for(var i=0;i<list.length;i++)for(var j=0;j<list.length;j++){
+    if(i===j)continue;
+    var rest=[];
+    for(var k=0;k<list.length;k++)if(k!==i&&k!==j)rest.push(list[k]);
+    for(var o=0;o<ops.length;o++){
+      var op=ops[o];
+      if((op==='+'||op==='*')&&i>j)continue;
+      /* identical operands: only try one ordering for - and / too */
+      if((op==='-'||op==='/')&&list[i].num===list[j].num&&list[i].den===list[j].den&&i>j)continue;
+      var merged=combineNode(list[i],op,list[j]);
+      if(!merged)continue;
+      total+=countSolutions(rest.concat([merged]),cap);
+      if(total>=cap)return total;
+    }
+  }
+  return total;
+}
+function numsToNodes(nums){
+  return nums.map(function(n){return{num:n,den:1,prec:3,expr:String(n)};});
+}
+function generateDeal(diffKey){
+  var cfg=DIFFS[diffKey],fallback=null,bestHard=null;
+  for(var attempt=0;attempt<400;attempt++){
+    var nums=[];
+    for(var i=0;i<4;i++)nums.push(cfg.min+Math.floor(Math.random()*(cfg.max-cfg.min+1)));
+    var nodes=numsToNodes(nums);
+    var sol=solveList(nodes);
+    if(!sol)continue;
+    if(!fallback)fallback={nums:nums,solution:sol};
+    var cnt=countSolutions(nodes,40);
+    if(diffKey==='easy'&&cnt>=12)return{nums:nums,solution:sol,count:cnt};
+    if(diffKey==='normal'&&cnt>=3)return{nums:nums,solution:sol,count:cnt};
+    if(diffKey==='hard'){
+      if(cnt<=5)return{nums:nums,solution:sol,count:cnt};
+      if(!bestHard||cnt<bestHard.count)bestHard={nums:nums,solution:sol,count:cnt};
+    }
+  }
+  if(diffKey==='hard'&&bestHard)return bestHard;
+  return fallback;
+}
+
+/* ---------- sound ---------- */
+var soundOn=true;
+try{soundOn=localStorage.getItem('make24Sound')!=='0';}catch(e){}
+var audioCtx=null;
+function tone(freq,dur,delay,type){
+  if(!soundOn)return;
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    var t=audioCtx.currentTime+(delay||0);
+    var osc=audioCtx.createOscillator(),g=audioCtx.createGain();
+    osc.type=type||'sine';osc.frequency.value=freq;
+    g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    osc.connect(g);g.connect(audioCtx.destination);osc.start(t);osc.stop(t+dur+.02);
+  }catch(e){}
+}
+function sndPick(){tone(660,.09,0,'triangle');}
+function sndMerge(){tone(520,.1,0,'triangle');tone(780,.12,.07,'triangle');}
+function sndBad(){tone(180,.22,0,'sawtooth');}
+function sndWin(){[523,659,784,1047].forEach(function(f,i){tone(f,.22,i*.11,'triangle');});}
+function sndLose(){tone(392,.25,0,'triangle');tone(311,.35,.18,'triangle');}
+function updateSoundBtn(){$('soundBtn').textContent=soundOn?'🔊':'🔇';}
+$('soundBtn').addEventListener('click',function(){
+  soundOn=!soundOn;updateSoundBtn();
+  try{localStorage.setItem('make24Sound',soundOn?'1':'0');}catch(e){}
+  if(soundOn)sndPick();
+});
+
+/* ---------- state ---------- */
+var diff='normal';
+var score=0,qIndex=0,solvedCount=0,streak=0,bestStreak=0,hintsTotal=0;
+var tiles=[],selectedId=null,selectedOp=null,undoStack=[],stepLog=[];
+var dealNums=[],solutionExpr='',timeLeft=90,locked=false,paused=false,over=false;
+var hintsThisQ=0,results=[],nextId=1,lastTickSec=-1;
+var best=0;
+function loadBest(){
+  try{best=parseInt(localStorage.getItem('make24Best_'+diff)||'0',10)||0;}catch(e){best=0;}
+}
+function saveBest(){
+  if(score>best){best=score;try{localStorage.setItem('make24Best_'+diff,String(best));}catch(e){}}
+}
+function rankLabel(n){return n===1?'A':n===11?'J':n===12?'Q':n===13?'K':String(n);}
+
+function makeTiles(nums){
+  var suits=SUITS.slice();
+  for(var i=suits.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=suits[i];suits[i]=suits[j];suits[j]=t;}
+  return nums.map(function(n,i){
+    return{id:nextId++,num:n,den:1,prec:3,expr:String(n),rank:n,suit:suits[i%4],isResult:false};
+  });
+}
+function cloneTiles(list){
+  return list.map(function(t){
+    return{id:t.id,num:t.num,den:t.den,prec:t.prec,expr:t.expr,rank:t.rank,suit:t.suit,isResult:t.isResult};
+  });
+}
+
+/* ---------- rendering ---------- */
+function setMsg(html){$('msg').innerHTML=html;}
+function renderHUD(){
+  $('hudScore').textContent=score;
+  $('hudQ').textContent=Math.min(qIndex+1,TOTAL_Q)+'/'+TOTAL_Q;
+  var t=Math.max(0,Math.ceil(timeLeft));
+  $('hudTime').textContent=t;
+  $('hudTime').className='val'+(t<=10&&!locked&&!over?' danger':'');
+  $('hudStreak').textContent=streak;
+  $('hudBest').textContent=Math.max(best,score);
+  var dots=$('dots');dots.innerHTML='';
+  for(var i=0;i<TOTAL_Q;i++){
+    var d=document.createElement('div');
+    d.className='dot'+(results[i]==='good'?' good':results[i]==='bad'?' bad':i===qIndex&&!over?' now':'');
+    dots.appendChild(d);
+  }
+  $('undoBtn').disabled=!undoStack.length||locked||paused||over;
+  $('resetBtn').disabled=!undoStack.length||locked||paused||over;
+  $('hintBtn').disabled=locked||paused||over||tiles.length<2||hintsThisQ>=2;
+  $('skipBtn').disabled=locked||paused||over;
+  var ops=document.querySelectorAll('.op');
+  for(var o=0;o<ops.length;o++){
+    ops[o].classList.toggle('on',ops[o].getAttribute('data-op')===selectedOp);
+    ops[o].disabled=locked||paused||over||tiles.length<2;
+  }
+}
+function tileValueHTML(t){
+  if(t.den===1)return String(t.num);
+  var sign=t.num<0?'−':'';
+  return sign+'<span class="frac"><span class="fn">'+Math.abs(t.num)+'</span><span class="fd">'+t.den+'</span></span>';
+}
+function renderTiles(animateDeal,popId){
+  var box=$('tiles');box.innerHTML='';
+  box.className='count'+tiles.length;
+  tiles.forEach(function(t,idx){
+    var b=document.createElement('button');
+    b.className='tile '+(t.isResult?'result':(t.suit&&t.suit.red?'red':'black'));
+    if(t.id===selectedId)b.classList.add('selected');
+    if(animateDeal){b.classList.add('deal');b.style.animationDelay=(idx*0.09)+'s';}
+    if(popId&&t.id===popId)b.classList.add('pop');
+    b.setAttribute('data-id',t.id);
+    b.setAttribute('aria-label',t.isResult?('数字 '+fmtValNice(t)):('牌 '+rankLabel(t.rank)+' '+t.suit.s));
+    var html='<span class="numBadge">'+(idx+1)+'</span>';
+    if(t.isResult){
+      html+='<span class="center"><span class="resVal">'+tileValueHTML(t)+'</span>'+
+            '<span class="resExpr">'+t.expr+'</span></span>';
+    }else{
+      var rk=rankLabel(t.rank);
+      html+='<span class="corner"><span class="rk">'+rk+'</span><span class="st">'+t.suit.s+'</span></span>';
+      if(t.rank>=11){
+        html+='<span class="center"><span class="bigRank">'+rk+'</span><span class="faceSuit">'+t.suit.s+'</span></span>';
+      }else if(t.rank===1){
+        html+='<span class="center"><span class="bigSuit">'+t.suit.s+'</span></span>';
+      }else{
+        html+='<span class="center"><span class="bigRank">'+rk+'</span><span class="faceSuit">'+t.suit.s+'</span></span>';
+      }
+      html+='<span class="corner br"><span class="rk">'+rk+'</span><span class="st">'+t.suit.s+'</span></span>';
+    }
+    b.innerHTML=html;
+    b.addEventListener('click',function(){clickTile(t.id);});
+    box.appendChild(b);
+  });
+  var steps=$('steps');steps.innerHTML='';
+  stepLog.forEach(function(s){
+    var el=document.createElement('span');el.className='step';el.textContent=s;steps.appendChild(el);
+  });
+  renderHUD();
+}
+function tileEl(id){return document.querySelector('.tile[data-id="'+id+'"]');}
+function flashHint(ids,op){
+  ids.forEach(function(id){var el=tileEl(id);if(el)el.classList.add('hintFlash');});
+  var opEl=document.querySelector('.op[data-op="'+op+'"]');
+  if(opEl)opEl.classList.add('hintFlash');
+  setTimeout(function(){
+    document.querySelectorAll('.hintFlash').forEach(function(el){el.classList.remove('hintFlash');});
+  },1900);
+}
+function confetti(){
+  var box=$('confetti');var colors=['#ffd968','#3ddc84','#ff6b5e','#4dabf7','#f783ac','#ffe9a8'];
+  for(var i=0;i<46;i++){
+    var c=document.createElement('div');c.className='conf';
+    c.style.left=Math.random()*100+'%';
+    c.style.background=colors[i%colors.length];
+    c.style.setProperty('--dx',(Math.random()*180-90)+'px');
+    c.style.animationDuration=(1.5+Math.random()*1.3)+'s';
+    c.style.animationDelay=(Math.random()*0.35)+'s';
+    box.appendChild(c);
+    (function(el){setTimeout(function(){el.remove();},3400);})(c);
+  }
+}
+
+/* ---------- game flow ---------- */
+function newQuestion(presetNums){
+  var deal;
+  if(presetNums){
+    deal={nums:presetNums.slice(),solution:solveList(numsToNodes(presetNums))||''};
+  }else{
+    deal=generateDeal(diff);
+  }
+  dealNums=deal.nums;solutionExpr=deal.solution;
+  tiles=makeTiles(dealNums);
+  selectedId=null;selectedOp=null;undoStack=[];stepLog=[];
+  hintsThisQ=0;locked=false;paused=false;
+  timeLeft=DIFFS[diff].time;lastTickSec=-1;
+  setMsg('第 <span class="hl">'+(qIndex+1)+'</span> 题：用 <span class="hl">'+dealNums.join('、')+'</span> 算出 24，点一张牌开始！');
+  renderTiles(true);
+}
+function newGame(){
+  score=0;qIndex=0;solvedCount=0;streak=0;bestStreak=0;hintsTotal=0;results=[];over=false;paused=false;
+  loadBest();hideOverlay();newQuestion();
+}
+function endQuestion(won,reason){
+  locked=true;selectedId=null;selectedOp=null;
+  results[qIndex]=won?'good':'bad';
+  if(won){
+    solvedCount++;streak++;if(streak>bestStreak)bestStreak=streak;
+    var timeBonus=Math.max(0,Math.ceil(timeLeft));
+    var streakBonus=streak>=2?(streak-1)*20:0;
+    var gained=100+timeBonus+streakBonus;
+    score+=gained;
+    setMsg('🎉 算出 24 啦！<span class="hl">+'+gained+' 分</span>（基础 100 + 时间奖励 '+timeBonus+
+      (streakBonus?' + 连对奖励 '+streakBonus:'')+'）');
+    sndWin();confetti();
+    if(navigator.vibrate)navigator.vibrate([40,40,80]);
+  }else{
+    streak=0;
+    setMsg((reason==='timeout'?'⏰ 时间到！':'⏭️ 跳过啦。')+'这题的一种解法：<span class="hl">'+solutionExpr+' = 24</span>');
+    sndLose();
+  }
+  saveBest();renderTiles(false);
+  setTimeout(function(){
+    qIndex++;
+    if(qIndex>=TOTAL_Q)finishGame();
+    else newQuestion();
+  },won?1500:2600);
+}
+function finishGame(){
+  over=true;locked=true;saveBest();renderHUD();
+  var stars=solvedCount>=9?3:solvedCount>=7?2:solvedCount>=4?1:0;
+  var starStr=stars?'⭐'.repeat(stars)+'☆'.repeat(3-stars):'☆☆☆';
+  var title=solvedCount>=9?'🏆 算术大师！':solvedCount>=7?'🎉 太厉害了！':solvedCount>=4?'👏 不错不错！':'💪 再练练手感！';
+  showPanel(
+    '<h2>'+title+'</h2><div class="stars">'+starStr+'</div>'+
+    '<div class="stats">'+DIFFS[diff].label+'难度 · 算对 <b>'+solvedCount+' / '+TOTAL_Q+'</b> 题<br>'+
+    '总分 <b>'+score+'</b> · 最高连对 <b>'+bestStreak+'</b> · 用了 '+hintsTotal+' 次提示<br>'+
+    '🏆 本难度最高分 <b>'+best+'</b></div>'+
+    '<div class="btns"><button class="bigBtn" id="againBtn">🔁 再来一局</button>'+
+    '<a class="ghostBtn" href="../">← 回主页</a></div>'
+  );
+  $('againBtn').addEventListener('click',newGame);
+  if(solvedCount>=7)confetti();
+}
+function showPanel(html){$('panel').innerHTML=html;$('overlay').classList.add('show');}
+function hideOverlay(){$('overlay').classList.remove('show');}
+
+/* ---------- moves ---------- */
+function findTile(id){for(var i=0;i<tiles.length;i++)if(tiles[i].id===id)return tiles[i];return null;}
+function clickTile(id){
+  if(locked||paused||over)return;
+  var t=findTile(id);if(!t)return;
+  if(selectedId===null){
+    selectedId=id;sndPick();
+    setMsg('选了 <span class="hl">'+fmtValNice(t)+'</span>，再点一个运算符（＋ － × ÷）');
+    renderTiles(false);return;
+  }
+  if(id===selectedId){
+    selectedId=null;selectedOp=null;
+    setMsg('取消选择，点一张牌重新开始');
+    renderTiles(false);return;
+  }
+  if(!selectedOp){
+    setMsg('先点一个运算符（＋ － × ÷），再点第二张牌哦');
+    var ops=$('ops');ops.classList.remove('shake');void ops.offsetWidth;ops.classList.add('shake');
+    sndBad();return;
+  }
+  applyMove(selectedId,selectedOp,id);
+}
+function clickOp(op){
+  if(locked||paused||over||tiles.length<2)return;
+  if(selectedId===null){
+    setMsg('先点一张牌，再点运算符哦');
+    sndBad();return;
+  }
+  selectedOp=op;sndPick();
+  var t=findTile(selectedId);
+  setMsg('<span class="hl">'+fmtValNice(t)+' '+OP_SYM[op]+' ?</span> 再点第二张牌');
+  renderHUD();
+}
+function applyMove(aId,op,bId){
+  var a=findTile(aId),b=findTile(bId);
+  if(!a||!b)return false;
+  var mergedNode=combineNode(a,op,b);
+  if(!mergedNode){
+    setMsg('⚠️ 不能除以 0，换个算法吧');
+    sndBad();
+    var el=tileEl(bId);if(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');}
+    return false;
+  }
+  undoStack.push({tiles:cloneTiles(tiles),steps:stepLog.slice()});
+  var merged={id:nextId++,num:mergedNode.num,den:mergedNode.den,prec:mergedNode.prec,
+    expr:mergedNode.expr,rank:null,suit:null,isResult:true};
+  var aIdx=tiles.indexOf(a);
+  tiles=tiles.filter(function(t){return t.id!==aId&&t.id!==bId;});
+  tiles.splice(Math.min(aIdx,tiles.length),0,merged);
+  stepLog.push(fmtVal(a)+' '+OP_SYM[op]+' '+fmtVal(b)+' = '+fmtVal(merged));
+  selectedId=null;selectedOp=null;
+  sndMerge();
+  if(tiles.length===1){
+    if(merged.num===24&&merged.den===1){
+      renderTiles(false,merged.id);
+      endQuestion(true);
+      return true;
+    }
+    setMsg('算出 <span class="hl">'+fmtValNice(merged)+'</span>，不是 24 😅 点「悔一步」或「重算」再试试！');
+    sndBad();renderTiles(false,merged.id);
+    var el2=tileEl(merged.id);
+    if(el2)setTimeout(function(){el2.classList.add('shake');},340);
+    return true;
+  }
+  setMsg('得到 <span class="hl">'+fmtValNice(merged)+'</span>，还剩 '+tiles.length+' 个数字，继续点一张牌');
+  renderTiles(false,merged.id);
+  return true;
+}
+function undo(){
+  if(locked||paused||over||!undoStack.length)return;
+  var snap=undoStack.pop();
+  tiles=snap.tiles;stepLog=snap.steps;
+  selectedId=null;selectedOp=null;sndPick();
+  setMsg('悔了一步，还剩 '+tiles.length+' 个数字');
+  renderTiles(false);
+}
+function resetQuestion(){
+  if(locked||paused||over||!undoStack.length)return;
+  tiles=makeTiles(dealNums);undoStack=[];stepLog=[];
+  selectedId=null;selectedOp=null;sndPick();
+  setMsg('重算本题：用 <span class="hl">'+dealNums.join('、')+'</span> 算出 24');
+  renderTiles(true);
+}
+function useHint(){
+  if(locked||paused||over||tiles.length<2||hintsThisQ>=2)return;
+  var move=findHintMove(tiles);
+  if(!move){
+    setMsg('🤔 这条路已经走不通啦，点「悔一步」或「重算」换个思路（这次不扣分）');
+    sndBad();return;
+  }
+  hintsThisQ++;hintsTotal++;
+  score=Math.max(0,score-30);
+  var a=tiles[move.i],b=tiles[move.j];
+  selectedId=a.id;selectedOp=move.op;
+  setMsg('💡 提示：先算 <span class="hl">'+fmtVal(a)+' '+OP_SYM[move.op]+' '+fmtVal(b)+' = '+fmtVal(move.result)+'</span>，已经帮你选好了，再点第二张牌！');
+  tone(880,.14,0,'triangle');tone(1175,.16,.1,'triangle');
+  renderTiles(false);
+  flashHint([a.id,b.id],move.op);
+}
+function skip(){
+  if(locked||paused||over)return;
+  endQuestion(false,'skip');
+}
+function pauseGame(){
+  if(locked||over||paused)return;
+  paused=true;renderHUD();
+  showPanel('<h2>⏸️ 暂停中</h2><div class="stats">第 '+(qIndex+1)+' / '+TOTAL_Q+' 题 · 当前 '+score+' 分<br>休息一下，回来继续算 24！</div>'+
+    '<div class="btns"><button class="bigBtn" id="resumeBtn">▶️ 继续游戏</button>'+
+    '<button class="ghostBtn" id="restartBtn">🔁 重新开始一局</button>'+
+    '<a class="ghostBtn" href="../">← 回主页</a></div>');
+  $('resumeBtn').addEventListener('click',function(){paused=false;hideOverlay();renderHUD();});
+  $('restartBtn').addEventListener('click',newGame);
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('.op').forEach(function(el){
+  el.addEventListener('click',function(){clickOp(el.getAttribute('data-op'));});
+});
+document.querySelectorAll('.diff').forEach(function(el){
+  el.addEventListener('click',function(){
+    var d=el.getAttribute('data-diff');
+    if(d===diff&&!over)return;
+    diff=d;
+    document.querySelectorAll('.diff').forEach(function(x){x.classList.toggle('on',x===el);});
+    sndPick();newGame();
+  });
+});
+$('undoBtn').addEventListener('click',undo);
+$('resetBtn').addEventListener('click',resetQuestion);
+$('hintBtn').addEventListener('click',useHint);
+$('skipBtn').addEventListener('click',skip);
+$('pauseBtn').addEventListener('click',pauseGame);
+document.addEventListener('keydown',function(e){
+  if(e.key>='1'&&e.key<='4'){
+    var idx=parseInt(e.key,10)-1;
+    if(tiles[idx])clickTile(tiles[idx].id);
+  }else if(e.key==='+'||e.key==='-'||e.key==='*'||e.key==='/'){
+    e.preventDefault();clickOp(e.key);
+  }else if(e.key==='x'||e.key==='X'){clickOp('*');}
+  else if(e.key==='u'||e.key==='U'){undo();}
+  else if(e.key==='r'||e.key==='R'){resetQuestion();}
+  else if(e.key==='h'||e.key==='H'){useHint();}
+  else if(e.key===' '){e.preventDefault();if(paused){paused=false;hideOverlay();renderHUD();}else pauseGame();}
+  else if(e.key==='Escape'){
+    if(paused){paused=false;hideOverlay();renderHUD();}
+    else{selectedId=null;selectedOp=null;renderTiles(false);}
+  }
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&!locked&&!over&&!paused)pauseGame();
+});
+setInterval(function(){
+  if(locked||paused||over)return;
+  timeLeft-=0.25;
+  var sec=Math.ceil(timeLeft);
+  if(sec!==lastTickSec){
+    lastTickSec=sec;
+    if(sec<=5&&sec>0)tone(990,.08,0,'square');
+    renderHUD();
+  }
+  if(timeLeft<=0){timeLeft=0;endQuestion(false,'timeout');}
+},250);
+
+updateSoundBtn();
+loadBest();
+newGame();
+
+/* test hooks */
+window.__make24={
+  getState:function(){
+    return{diff:diff,score:score,qIndex:qIndex,solvedCount:solvedCount,streak:streak,
+      tiles:tiles.map(function(t){return{id:t.id,num:t.num,den:t.den,expr:t.expr,isResult:t.isResult};}),
+      dealNums:dealNums.slice(),solution:solutionExpr,timeLeft:timeLeft,
+      selectedId:selectedId,selectedOp:selectedOp,locked:locked,paused:paused,over:over,
+      hintsThisQ:hintsThisQ,results:results.slice(),stepLog:stepLog.slice(),best:best};
+  },
+  solveValues:function(nums){return solveList(numsToNodes(nums));},
+  countValues:function(nums){return countSolutions(numsToNodes(nums),100000);},
+  generateDeal:generateDeal,
+  findHint:function(){var m=findHintMove(tiles);return m?{i:m.i,j:m.j,op:m.op,result:fmtVal(m.result)}:null;},
+  startWithDeal:function(nums,d){
+    if(d){diff=d;document.querySelectorAll('.diff').forEach(function(x){
+      x.classList.toggle('on',x.getAttribute('data-diff')===d);});}
+    score=0;qIndex=0;solvedCount=0;streak=0;bestStreak=0;hintsTotal=0;results=[];over=false;paused=false;
+    loadBest();hideOverlay();newQuestion(nums);
+  },
+  setTimeLeft:function(s){timeLeft=s;renderHUD();},
+  clickTile:clickTile,clickOp:clickOp,undo:undo,useHint:useHint,skip:skip,newGame:newGame
+};
+})();
+</script>
+</body>
+</html>

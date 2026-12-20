@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🌈 彩虹洪流大作战</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(165deg,#1a1033 0%,#2b1655 45%,#123a5c 100%);min-height:100vh;color:#fff;
+    display:flex;flex-direction:column;align-items:center;padding:10px 12px 28px}
+  a.back{align-self:flex-start;color:#cfe3ff;text-decoration:none;font-size:16px;padding:8px 4px}
+  h1{margin:2px 0 2px;font-size:30px;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+  .sub{color:#cfd8ff;font-size:14px;margin-bottom:10px;text-align:center;line-height:1.5}
+  .hud{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;width:100%;max-width:460px}
+  .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:14px;
+    padding:6px 12px;text-align:center;min-width:76px;flex:1}
+  .stat .k{font-size:12px;color:#b9c6ff}
+  .stat .v{font-size:21px;font-weight:700}
+  .stat.warn .v{color:#ff8a8a}
+  #barWrap{width:100%;max-width:460px;height:14px;background:rgba(255,255,255,.14);border-radius:8px;overflow:hidden;margin-bottom:6px}
+  #bar{height:100%;width:0%;border-radius:8px;transition:width .35s ease;
+    background:linear-gradient(90deg,#ff5d73,#ffb340,#ffe14d,#4ade80,#38bdf8,#a78bfa)}
+  #pct{text-align:center;font-size:13px;color:#cfd8ff;margin-bottom:10px}
+  #board{display:grid;gap:2px;width:min(94vw,440px);aspect-ratio:1/1;background:rgba(0,0,0,.35);
+    padding:6px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.15)}
+  .cell{border-radius:22%;display:flex;align-items:center;justify-content:center;
+    font-size:clamp(9px,2.6vw,15px);color:rgba(255,255,255,.85);transition:background .3s ease;user-select:none}
+  .cell.flood{box-shadow:inset 0 0 0 2px rgba(255,255,255,.75);animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+  #msg{min-height:30px;font-size:18px;font-weight:700;text-align:center;margin:12px 0 4px}
+  #colors{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0 14px;width:100%;max-width:460px}
+  .cbtn{width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.55);cursor:pointer;
+    font-size:26px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);box-shadow:0 5px 14px rgba(0,0,0,.4);
+    transition:transform .12s ease;touch-action:manipulation}
+  .cbtn:active{transform:scale(.9)}
+  .cbtn.cur{opacity:.35;border-style:dashed;cursor:default}
+  .cbtn.hinted{outline:4px solid #ffe14d;outline-offset:2px;animation:pulse .7s ease-in-out infinite}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .btn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;
+    padding:12px 22px;font-size:16px;cursor:pointer;touch-action:manipulation}
+  .btn:active{transform:scale(.96)}
+  .btn.primary{background:linear-gradient(90deg,#ff5d73,#ffb340);border:none;font-weight:700;font-size:18px;padding:13px 34px}
+  .btn:disabled{opacity:.4}
+  .how{max-width:460px;color:#aebcf5;font-size:13px;line-height:1.7;margin-top:16px;text-align:center}
+  #overlay{position:fixed;inset:0;background:rgba(10,6,30,.72);display:none;align-items:center;justify-content:center;z-index:9;padding:18px}
+  #overlay.show{display:flex}
+  .panel{background:linear-gradient(160deg,#31205e,#173a5e);border:1px solid rgba(255,255,255,.3);border-radius:22px;
+    padding:26px 28px;text-align:center;max-width:380px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  .panel .big{font-size:52px}
+  .panel h2{margin:6px 0;font-size:26px}
+  .panel p{color:#d6deff;line-height:1.7;margin:6px 0 16px}
+  .stars{font-size:34px;letter-spacing:6px;margin:4px 0}
+</style>
+</head>
+<body>
+<a class="back" href="../">← 回主页</a>
+<h1>🌈 彩虹洪流大作战</h1>
+<div class="sub">从左上角 ⭐ 出发，点一个颜色，洪流就换成那个颜色并吞掉相邻的同色格子。<br>在步数用完之前，把整块棋盘染成一片！</div>
+
+<div class="hud">
+  <div class="stat"><div class="k">关卡</div><div class="v" id="level">1</div></div>
+  <div class="stat" id="stepsStat"><div class="k">剩余步数</div><div class="v" id="steps">25</div></div>
+  <div class="stat"><div class="k">得分</div><div class="v" id="score">0</div></div>
+  <div class="stat"><div class="k">最高分</div><div class="v" id="best">0</div></div>
+</div>
+<div id="barWrap"><div id="bar"></div></div>
+<div id="pct">已淹没 0%</div>
+
+<div id="board" aria-label="棋盘"></div>
+<div id="msg">点下面的颜色按钮开始淹没！</div>
+<div id="colors"></div>
+
+<div class="row">
+  <button class="btn" id="undoBtn">↩️ 悔一步</button>
+  <button class="btn" id="hintBtn">💡 提示</button>
+  <button class="btn" id="restartBtn">🔄 重开本关</button>
+  <button class="btn" id="soundBtn">🔊 音效</button>
+</div>
+
+<div class="how">玩法：洪流从左上角出发。每次选一种颜色，洪流整体变色，并吸收所有连通的同色格子。步数有限，优先选能一次吞掉最多格子的颜色！关卡越往后棋盘越大、颜色越多。键盘按 1–6 也能选色，U 悔一步。</div>
+
+<div id="overlay">
+  <div class="panel">
+    <div class="big" id="ovIcon">🎉</div>
+    <h2 id="ovTitle">过关啦！</h2>
+    <div class="stars" id="ovStars">⭐⭐⭐</div>
+    <p id="ovText"></p>
+    <button class="btn primary" id="ovBtn">下一关 →</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var COLORS=[
+ {name:'红',sym:'♥',css:'linear-gradient(145deg,#ff7a8a,#e63950)'},
+ {name:'橙',sym:'★',css:'linear-gradient(145deg,#ffc46b,#f08a1d)'},
+ {name:'黄',sym:'●',css:'linear-gradient(145deg,#ffe97a,#e6b800)'},
+ {name:'绿',sym:'▲',css:'linear-gradient(145deg,#7ee2a0,#22a85a)'},
+ {name:'蓝',sym:'◆',css:'linear-gradient(145deg,#7cc7ff,#2470d8)'},
+ {name:'紫',sym:'✿',css:'linear-gradient(145deg,#c4a6ff,#7c3aed)'}
+];
+function levelCfg(lv){
+  if(lv<=1) return {size:10,ncol:5,steps:25};
+  if(lv===2) return {size:11,ncol:5,steps:26};
+  if(lv===3) return {size:12,ncol:6,steps:28};
+  if(lv===4) return {size:13,ncol:6,steps:30};
+  return {size:14,ncol:6,steps:32};
+}
+var level=1,score=0,best=0,size=10,ncol=5,stepsLeft=25,stepsTotal=25;
+var grid=[],floodSet={},floodCount=0,curColor=0,over=false,won=false;
+var undoStack=[],soundOn=true,audioCtx=null;
+try{best=parseInt(localStorage.getItem('rainbowFloodBest')||'0',10)||0;}catch(e){}
+
+function $(id){return document.getElementById(id);}
+function idx(x,y){return y*size+x;}
+function beep(freq,dur,type){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(0.12,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+(dur||0.15));
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+(dur||0.15));
+  }catch(e){}
+}
+function computeFlood(){
+  floodSet={};var stack=[0];floodSet[0]=true;var c=grid[0];var n=0;
+  while(stack.length){
+    var i=stack.pop();n++;var x=i%size,y=(i/size)|0;
+    var nb=[[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    for(var k=0;k<4;k++){
+      var nx=nb[k][0],ny=nb[k][1];
+      if(nx<0||ny<0||nx>=size||ny>=size) continue;
+      var j=idx(nx,ny);
+      if(!floodSet[j]&&grid[j]===c){floodSet[j]=true;stack.push(j);}
+    }
+  }
+  floodCount=n;curColor=c;
+  return n;
+}
+// simulate picking color c: returns resulting flood size without mutating
+function simulate(c){
+  if(c===curColor) return floodCount;
+  var seen={},stack=[],n=0,i;
+  for(i in floodSet){seen[i]=true;stack.push(+i);}
+  while(stack.length){
+    i=stack.pop();n++;var x=i%size,y=(i/size)|0;
+    var nb=[[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    for(var k=0;k<4;k++){
+      var nx=nb[k][0],ny=nb[k][1];
+      if(nx<0||ny<0||nx>=size||ny>=size) continue;
+      var j=idx(nx,ny);
+      if(!seen[j]&&grid[j]===c){seen[j]=true;stack.push(j);}
+    }
+  }
+  return n;
+}
+function bestColor(){
+  var bc=-1,bn=-1;
+  for(var c=0;c<ncol;c++){
+    if(c===curColor) continue;
+    var n=simulate(c);
+    if(n>bn){bn=n;bc=c;}
+  }
+  return {color:bc,size:bn};
+}
+function newGame(lv,keepScore){
+  level=lv||1;
+  if(!keepScore) score=0;
+  var cfg=levelCfg(level);
+  size=cfg.size;ncol=cfg.ncol;stepsTotal=cfg.steps;stepsLeft=cfg.steps;
+  grid=[];
+  for(var i=0;i<size*size;i++) grid.push((Math.random()*ncol)|0);
+  undoStack=[];over=false;won=false;
+  computeFlood();
+  buildBoard();buildColors();render();
+  $('msg').textContent='第 '+level+' 关：'+size+'×'+size+' 棋盘，'+ncol+' 种颜色，'+stepsTotal+' 步内淹没全图！';
+  hideOverlay();
+}
+function buildBoard(){
+  var b=$('board');
+  b.style.gridTemplateColumns='repeat('+size+',1fr)';
+  b.innerHTML='';
+  for(var i=0;i<size*size;i++){
+    var d=document.createElement('div');
+    d.className='cell';d.id='cell'+i;
+    b.appendChild(d);
+  }
+}
+function buildColors(){
+  var w=$('colors');w.innerHTML='';
+  for(var c=0;c<ncol;c++){
+    (function(c){
+      var btn=document.createElement('button');
+      btn.className='cbtn';btn.id='cbtn'+c;
+      btn.style.background=COLORS[c].css;
+      btn.textContent=COLORS[c].sym;
+      btn.setAttribute('aria-label','选'+COLORS[c].name+'色');
+      btn.addEventListener('click',function(){pick(c);});
+      w.appendChild(btn);
+    })(c);
+  }
+}
+function render(){
+  for(var i=0;i<size*size;i++){
+    var d=$('cell'+i);
+    if(!d) continue;
+    d.style.background=COLORS[grid[i]].css;
+    d.textContent=(i===0)?'⭐':COLORS[grid[i]].sym;
+    if(floodSet[i]) d.classList.add('flood'); else d.classList.remove('flood');
+  }
+  for(var c=0;c<ncol;c++){
+    var btn=$('cbtn'+c);
+    if(btn) btn.classList.toggle('cur',c===curColor||over);
+  }
+  var pct=Math.round(floodCount/(size*size)*100);
+  $('bar').style.width=pct+'%';
+  $('pct').textContent='已淹没 '+floodCount+' / '+(size*size)+' 格（'+pct+'%）';
+  $('level').textContent=level;
+  $('steps').textContent=stepsLeft;
+  $('score').textContent=score;
+  $('best').textContent=Math.max(best,score);
+  $('stepsStat').classList.toggle('warn',stepsLeft<=5&&!over);
+  $('undoBtn').disabled=!undoStack.length||over;
+}
+function saveBest(){
+  if(score>best){best=score;try{localStorage.setItem('rainbowFloodBest',String(best));}catch(e){}}
+}
+function pick(c){
+  if(over||c===curColor||c<0||c>=ncol) return false;
+  undoStack.push({grid:grid.slice(),stepsLeft:stepsLeft,score:score});
+  if(undoStack.length>60) undoStack.shift();
+  clearHint();
+  var before=floodCount;
+  for(var i in floodSet) grid[i]=c;
+  computeFlood();
+  stepsLeft--;
+  var gained=floodCount-before;
+  score+=gained*10;
+  beep(380+floodCount*4,0.16,'triangle');
+  if(floodCount>=size*size){
+    over=true;won=true;
+    var bonus=stepsLeft*50+level*100;
+    score+=bonus;saveBest();
+    render();
+    var stars=stepsLeft>=Math.ceil(stepsTotal*0.35)?3:(stepsLeft>=Math.ceil(stepsTotal*0.15)?2:1);
+    $('msg').textContent='🎉 全部淹没！奖励 +'+bonus+' 分';
+    beep(660,0.2,'triangle');setTimeout(function(){beep(880,0.25,'triangle');},140);
+    showOverlay(true,stars,bonus);
+  }else if(stepsLeft<=0){
+    over=true;won=false;saveBest();
+    render();
+    $('msg').textContent='😢 步数用完了，还差 '+(size*size-floodCount)+' 格…';
+    beep(220,0.35,'sawtooth');
+    showOverlay(false,0,0);
+  }else{
+    render();
+    $('msg').textContent=gained>0?('🌊 吞掉 '+gained+' 格！+'+(gained*10)+' 分'):'这一步没有新格子，换个颜色试试';
+  }
+  return true;
+}
+function undo(){
+  if(over||!undoStack.length) return false;
+  var s=undoStack.pop();
+  grid=s.grid;stepsLeft=s.stepsLeft;score=s.score;
+  computeFlood();clearHint();render();
+  $('msg').textContent='已悔一步，剩余 '+stepsLeft+' 步';
+  beep(320,0.12);
+  return true;
+}
+function clearHint(){
+  for(var c=0;c<ncol;c++){var b=$('cbtn'+c);if(b)b.classList.remove('hinted');}
+}
+function hint(){
+  if(over) return -1;
+  clearHint();
+  var r=bestColor();
+  var b=$('cbtn'+r.color);
+  if(b) b.classList.add('hinted');
+  $('msg').textContent='💡 试试'+COLORS[r.color].name+'色 '+COLORS[r.color].sym+'，能淹到 '+r.size+' 格';
+  beep(990,0.12);
+  return r.color;
+}
+function showOverlay(isWin,stars,bonus){
+  $('ovIcon').textContent=isWin?'🌈':'🌧️';
+  $('ovTitle').textContent=isWin?('第 '+level+' 关过关啦！'):'就差一点点…';
+  $('ovStars').textContent=isWin?('⭐'.repeat(stars)+'☆'.repeat(3-stars)):'';
+  $('ovText').innerHTML=isWin
+    ?('用了 '+(stepsTotal-stepsLeft)+' 步，剩余 '+stepsLeft+' 步奖励 +'+bonus+' 分。<br>当前总分 <b>'+score+'</b>，最高分 '+best+'。')
+    :('还剩 '+(size*size-floodCount)+' 格没淹到。<br>当前总分 <b>'+score+'</b>，重开本关再试一次吧！');
+  $('ovBtn').textContent=isWin?'下一关 →':'重开本关 ↻';
+  $('overlay').classList.add('show');
+}
+function hideOverlay(){$('overlay').classList.remove('show');}
+$('ovBtn').addEventListener('click',function(){
+  if(won) newGame(level+1,true);
+  else newGame(level,true);
+});
+$('undoBtn').addEventListener('click',undo);
+$('hintBtn').addEventListener('click',hint);
+$('restartBtn').addEventListener('click',function(){newGame(level,true);});
+$('soundBtn').addEventListener('click',function(){
+  soundOn=!soundOn;
+  $('soundBtn').textContent=soundOn?'🔊 音效':'🔇 静音';
+});
+document.addEventListener('keydown',function(e){
+  if(e.key>='1'&&e.key<='6') pick(parseInt(e.key,10)-1);
+  else if(e.key==='u'||e.key==='U') undo();
+  else if(e.key==='h'||e.key==='H') hint();
+});
+newGame(1,false);
+
+window.RainbowFlood={
+  pick:pick,undo:undo,hint:hint,bestColor:bestColor,simulate:simulate,
+  newGame:newGame,
+  restart:function(){newGame(level,true);},
+  state:function(){return{level:level,score:score,best:best,size:size,ncol:ncol,
+    stepsLeft:stepsLeft,stepsTotal:stepsTotal,floodCount:floodCount,
+    curColor:curColor,over:over,won:won,grid:grid.slice()};},
+  _setBoard:function(g,steps,lv){
+    if(lv){level=lv;var cfg=levelCfg(lv);ncol=cfg.ncol;stepsTotal=cfg.steps;}
+    size=Math.round(Math.sqrt(g.length));
+    grid=g.slice();stepsLeft=(steps==null?stepsTotal:steps);
+    undoStack=[];over=false;won=false;score=0;
+    computeFlood();buildBoard();buildColors();render();hideOverlay();
+  }
+};
+})();
+</script>
+</body>
+</html>
