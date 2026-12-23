@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>滑雪大冒险 · Ski Slalom</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0b2a4a 0%,#14507e 45%,#2e7fb8 100%);min-height:100vh;color:#fff;overflow-x:hidden}
+  .wrap{max-width:460px;margin:0 auto;padding:10px 12px 22px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 8px}
+  .back{color:#cfe9ff;text-decoration:none;font-weight:700;font-size:15px;background:rgba(255,255,255,.14);padding:7px 13px;border-radius:999px}
+  .sound{background:rgba(255,255,255,.14);border:none;color:#fff;font-size:17px;width:38px;height:38px;border-radius:50%;cursor:pointer}
+  h1{text-align:center;font-size:27px;letter-spacing:2px;text-shadow:0 3px 14px rgba(0,0,0,.4)}
+  .sub{text-align:center;color:#d6ecff;font-size:13px;margin:5px 0 10px;line-height:1.6}
+  .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:9px}
+  .hud .cell{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);border-radius:13px;padding:6px 2px;text-align:center}
+  .hud .lab{font-size:11px;color:#bfe0f7}
+  .hud .val{font-size:18px;font-weight:800;line-height:1.25}
+  .stage{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.45);border:3px solid rgba(255,255,255,.35)}
+  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:pointer;background:#eaf6ff}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(8,38,66,.55);backdrop-filter:blur(2px);padding:20px}
+  .overlay.hidden{display:none}
+  .overlay .big{font-size:30px;font-weight:900;letter-spacing:2px;text-shadow:0 3px 12px rgba(0,0,0,.5)}
+  .overlay .desc{font-size:14px;line-height:1.85;color:#e3f2ff;margin:10px 0 16px;max-width:330px}
+  .overlay .stats{font-size:15px;line-height:1.9;color:#fff;margin-bottom:14px}
+  .btn{background:linear-gradient(180deg,#ffb347,#ff7b2f);border:none;color:#fff;font-size:19px;font-weight:900;padding:14px 42px;border-radius:999px;cursor:pointer;box-shadow:0 8px 22px rgba(255,123,47,.5);letter-spacing:2px}
+  .btn:active{transform:scale(.96)}
+  .controls{display:flex;gap:10px;margin-top:11px}
+  .steer{flex:1;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.35);color:#fff;font-size:26px;font-weight:900;padding:15px 0;border-radius:17px;cursor:pointer;user-select:none;touch-action:none}
+  .steer:active,.steer.on{background:rgba(255,255,255,.42)}
+  .rowbtns{display:flex;gap:10px;margin-top:10px}
+  .small{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#eaf6ff;font-size:15px;font-weight:700;padding:11px 0;border-radius:13px;cursor:pointer}
+  .small:active{background:rgba(255,255,255,.32)}
+  .tip{text-align:center;color:#bfe0f7;font-size:12.5px;margin-top:11px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="sound" id="soundBtn" aria-label="音效开关">🔊</button>
+  </div>
+  <h1>⛷️ 滑雪大冒险</h1>
+  <p class="sub">穿过红蓝旗门得分，躲开松树、岩石和雪人，<br>收集星星和礼物，滑得越远速度越快！</p>
+
+  <div class="hud">
+    <div class="cell"><div class="lab">分数</div><div class="val" id="scoreVal">0</div></div>
+    <div class="cell"><div class="lab">距离</div><div class="val" id="distVal">0m</div></div>
+    <div class="cell"><div class="lab">旗门</div><div class="val" id="gateVal">0</div></div>
+    <div class="cell"><div class="lab">生命</div><div class="val" id="lifeVal">❤️❤️❤️</div></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="420" height="600"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="big" id="ovTitle">⛷️ 准备出发！</div>
+      <div class="desc" id="ovDesc">手指在雪道上左右拖动（或按住下方大按钮 / 方向键）控制滑雪者。<br>从两根旗杆中间穿过 +100 分，正中穿过还有额外奖励；<br>撞上障碍扣一颗心，三颗心用完就结束。</div>
+      <div class="stats" id="ovStats"></div>
+      <button class="btn" id="startBtn">开始滑雪</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="steer" id="leftBtn" aria-label="向左">◀ 左</button>
+    <button class="steer" id="rightBtn" aria-label="向右">右 ▶</button>
+  </div>
+  <div class="rowbtns">
+    <button class="small" id="pauseBtn">⏸ 暂停</button>
+    <button class="small" id="restartBtn">↻ 重新开始</button>
+  </div>
+  <p class="tip">键盘：← → 或 A / D 转向 · 空格开始/暂停 · R 重开 · M 静音<br>最高分：<span id="bestVal">0</span> 分</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+var W=420,H=600,SKIER_Y=472;
+var canvas=document.getElementById('game');
+var ctx=canvas.getContext('2d');
+if(!ctx){ // 无 canvas 环境兜底，避免整页报错
+  ctx={};['save','restore','beginPath','closePath','moveTo','lineTo','arc','ellipse','rect','fill','stroke','fillRect','strokeRect','fillText','translate','rotate','scale','quadraticCurveTo','bezierCurveTo','setLineDash'].forEach(function(m){ctx[m]=function(){};});
+  ctx.createLinearGradient=function(){return{addColorStop:function(){}};};
+  ctx.createRadialGradient=function(){return{addColorStop:function(){}};};
+}
+function $(id){return document.getElementById(id);}
+var scoreVal=$('scoreVal'),distVal=$('distVal'),gateVal=$('gateVal'),lifeVal=$('lifeVal'),bestVal=$('bestVal');
+var overlay=$('overlay'),ovTitle=$('ovTitle'),ovDesc=$('ovDesc'),ovStats=$('ovStats'),startBtn=$('startBtn');
+
+var best=0;
+try{best=parseInt(localStorage.getItem('ski-slalom-best')||'0',10)||0;}catch(e){best=0;}
+bestVal.textContent=best;
+
+var state='ready'; // ready | playing | paused | over
+var score=0,scoreFrac=0,distance=0,gatesPassed=0,gatesTotal=0,combo=0,lives=3;
+var skierX=W/2,skierVX=0,lean=0,invincible=0,shake=0,timeMs=0;
+var obstacles=[],items=[],gateList=[],particles=[],floaters=[],snowflakes=[],tracks=[];
+var spawnTimer=0,gateTimer=1.2,itemTimer=2.2,gateColorFlip=false;
+var keys={left:false,right:false};
+var dragX=null;
+var soundOn=true,audioCtx=null;
+
+for(var i=0;i<70;i++)snowflakes.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,s:18+Math.random()*38,ph:Math.random()*6.28});
+
+function speed(){return Math.min(560,250+distance*0.11);}
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function rand(a,b){return a+Math.random()*(b-a);}
+
+function beep(freq,dur,type,vol,slideTo){
+  if(!soundOn)return;
+  try{
+    if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=new AC();}
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,audioCtx.currentTime+dur);
+    g.gain.setValueAtTime(vol||0.12,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function sndGate(perfect){beep(perfect?880:660,0.16,'sine',0.14,perfect?1320:990);}
+function sndItem(){beep(1046,0.12,'triangle',0.13,1568);}
+function sndCrash(){beep(160,0.28,'sawtooth',0.16,60);}
+function sndMiss(){beep(300,0.15,'sine',0.08,220);}
+
+function reset(){
+  score=0;scoreFrac=0;distance=0;gatesPassed=0;gatesTotal=0;combo=0;lives=3;
+  skierX=W/2;skierVX=0;lean=0;invincible=0;shake=0;
+  obstacles=[];items=[];gateList=[];particles=[];floaters=[];tracks=[];
+  spawnTimer=0.7;gateTimer=1.0;itemTimer=1.8;gateColorFlip=false;
+  updateHud();
+}
+function startGame(){
+  reset();state='playing';overlay.classList.add('hidden');
+  $('pauseBtn').textContent='⏸ 暂停';beep(523,0.12,'triangle',0.12,784);
+}
+function gameOver(){
+  state='over';
+  var isBest=score>best;
+  if(isBest){best=score;try{localStorage.setItem('ski-slalom-best',String(best));}catch(e){}bestVal.textContent=best;}
+  ovTitle.textContent='🏁 滑雪结束！';
+  ovDesc.textContent=isBest?'🎉 新纪录！你就是雪道之王！':'再来一局，挑战最高分 '+best+' 分！';
+  ovStats.innerHTML='分数 <b>'+score+'</b> · 距离 <b>'+Math.floor(distance)+'m</b><br>穿过旗门 <b>'+gatesPassed+' / '+gatesTotal+'</b>';
+  startBtn.textContent='再滑一局';
+  overlay.classList.remove('hidden');
+  beep(392,0.35,'triangle',0.13,196);
+}
+function togglePause(){
+  if(state==='playing'){state='paused';$('pauseBtn').textContent='▶ 继续';
+    ovTitle.textContent='⏸ 已暂停';ovDesc.textContent='喝口热可可，休息一下。';ovStats.innerHTML='';
+    startBtn.textContent='继续滑雪';overlay.classList.remove('hidden');}
+  else if(state==='paused'){state='playing';$('pauseBtn').textContent='⏸ 暂停';overlay.classList.add('hidden');}
+}
+function updateHud(){
+  scoreVal.textContent=score;
+  distVal.textContent=Math.floor(distance)+'m';
+  gateVal.textContent=gatesPassed;
+  var hearts='';for(var k=0;k<Math.max(0,lives);k++)hearts+='❤️';
+  lifeVal.textContent=hearts||'💔';
+}
+function addFloater(x,y,text,color){floaters.push({x:x,y:y,text:text,color:color||'#ff7b2f',life:1});}
+function burst(x,y,color,n){
+  for(var k=0;k<(n||14);k++){var a=Math.random()*6.28,v=rand(40,170);
+    particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,life:rand(.4,.9),color:color,r:rand(2,4.5)});}
+}
+
+function spawnObstacle(){
+  var kinds=['tree','tree','rock','snowman'];
+  var kind=kinds[Math.floor(Math.random()*kinds.length)];
+  obstacles.push({kind:kind,x:rand(46,W-46),y:-50,r:kind==='tree'?17:20,seed:Math.random()*10});
+}
+function spawnGate(){
+  gateColorFlip=!gateColorFlip;
+  var cx=rand(95,W-95),half=rand(52,64);
+  gateList.push({cx:cx,half:half,y:-40,color:gateColorFlip?'#e63946':'#1d6fd1',checked:false});
+  gatesTotal++;
+}
+function spawnItem(){
+  var r=Math.random();
+  var kind=r<0.62?'star':(r<0.9?'gift':'heart');
+  items.push({kind:kind,x:rand(42,W-42),y:-40,ph:Math.random()*6.28});
+}
+
+function crash(ob){
+  lives--;combo=0;invincible=1.6;shake=0.45;skierVX=(skierX<ob.x?-1:1)*190;
+  burst(skierX,SKIER_Y,'#ffffff',22);burst(skierX,SKIER_Y,'#ffb347',10);
+  addFloater(skierX,SKIER_Y-64,'💥 撞上了！','#e63946');
+  sndCrash();updateHud();
+  if(lives<=0)gameOver();
+}
+
+function update(dt){
+  timeMs+=dt*1000;
+  // 雪花
+  snowflakes.forEach(function(f){f.y+=f.s*dt;f.x+=Math.sin(timeMs/700+f.ph)*14*dt;
+    if(f.y>H+4){f.y=-4;f.x=Math.random()*W;}});
+  particles=particles.filter(function(p){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=260*dt;return p.life>0;});
+  floaters=floaters.filter(function(f){f.life-=dt*0.85;f.y-=44*dt;return f.life>0;});
+  if(shake>0)shake-=dt;
+  if(state!=='playing')return;
+
+  var sp=speed();
+  distance+=sp*dt/26; // 约换算成米
+  scoreFrac+=sp*dt/14; // 距离分小数累积，满 1 分才入账
+  if(scoreFrac>=1){var whole=Math.floor(scoreFrac);score+=whole;scoreFrac-=whole;}
+  if(invincible>0)invincible-=dt;
+
+  // 转向：拖动优先，其次按键/按钮
+  var targetVX=0;
+  if(dragX!==null){
+    var diff=dragX-skierX;
+    targetVX=clamp(diff*7,-430,430);
+    skierVX+=(targetVX-skierVX)*Math.min(1,dt*11);
+  }else{
+    if(keys.left)targetVX-=360;
+    if(keys.right)targetVX+=360;
+    skierVX+=(targetVX-skierVX)*Math.min(1,dt*8);
+  }
+  skierX=clamp(skierX+skierVX*dt,30,W-30);
+  lean+=((clamp(skierVX/360,-1,1))-lean)*Math.min(1,dt*7);
+
+  // 雪板轨迹 + 转弯雪雾
+  tracks.push({x:skierX,y:SKIER_Y+30,life:1});
+  if(tracks.length>90)tracks.shift();
+  tracks.forEach(function(t){t.y+=sp*dt;t.life-=dt*0.55;});
+  tracks=tracks.filter(function(t){return t.life>0&&t.y<H+10;});
+  if(Math.abs(skierVX)>150&&Math.random()<0.75)
+    particles.push({x:skierX-lean*16,y:SKIER_Y+28,vx:-lean*rand(50,130),vy:rand(30,90),life:rand(.3,.6),color:'#ffffff',r:rand(2,4)});
+
+  // 生成
+  spawnTimer-=dt;gateTimer-=dt;itemTimer-=dt;
+  var density=clamp(1.15-distance/2600,0.52,1.15);
+  if(spawnTimer<=0){spawnObstacle();if(distance>700&&Math.random()<0.4)spawnObstacle();spawnTimer=rand(0.55,1.05)*density*(300/sp)*2.5;}
+  if(gateTimer<=0){spawnGate();gateTimer=rand(2.4,3.4)*(300/sp)*1.55;}
+  if(itemTimer<=0){spawnItem();itemTimer=rand(1.7,3.0);}
+
+  // 障碍
+  obstacles.forEach(function(ob){ob.y+=sp*dt;});
+  obstacles=obstacles.filter(function(ob){return ob.y<H+70;});
+  if(invincible<=0){
+    for(var i=0;i<obstacles.length;i++){
+      var ob=obstacles[i];
+      var dx=skierX-ob.x,dy=SKIER_Y-ob.y;
+      if(dx*dx+dy*dy<(ob.r+15)*(ob.r+15)){obstacles.splice(i,1);crash(ob);break;}
+    }
+  }
+  // 旗门判定
+  gateList.forEach(function(g){
+    var prevY=g.y;g.y+=sp*dt;
+    if(!g.checked&&prevY<SKIER_Y&&g.y>=SKIER_Y){
+      g.checked=true;
+      if(Math.abs(skierX-g.cx)<=g.half){
+        combo++;gatesPassed++;
+        var perfect=Math.abs(skierX-g.cx)<=16;
+        var pts=100+(perfect?50:0)+Math.min(100,(combo-1)*20);
+        score+=pts;
+        addFloater(g.cx,SKIER_Y-58,(perfect?'🎯 正中 +':'⛳ +')+pts+(combo>1?' 连穿×'+combo:''),perfect?'#e63946':'#1d6fd1');
+        burst(skierX,SKIER_Y-20,g.color,12);sndGate(perfect);
+      }else{
+        combo=0;addFloater(g.cx,SKIER_Y-58,'漏过旗门','#7a8a99');sndMiss();
+      }
+      updateHud();
+    }
+  });
+  gateList=gateList.filter(function(g){return g.y<H+70;});
+  // 道具
+  items.forEach(function(it){it.y+=sp*dt;it.ph+=dt*4;});
+  items=items.filter(function(it){
+    if(it.y>H+50)return false;
+    var dx=skierX-it.x,dy=SKIER_Y-it.y;
+    if(dx*dx+dy*dy<38*38){
+      if(it.kind==='star'){score+=50;addFloater(it.x,it.y-26,'⭐ +50','#f5a623');burst(it.x,it.y,'#ffd23f',14);}
+      else if(it.kind==='gift'){score+=120;addFloater(it.x,it.y-26,'🎁 +120','#9b5de5');burst(it.x,it.y,'#c77dff',16);}
+      else{if(lives<5)lives++;score+=30;addFloater(it.x,it.y-26,'❤️ +1','#e63946');burst(it.x,it.y,'#ff8fab',14);}
+      sndItem();updateHud();return false;
+    }
+    return true;
+  });
+  updateHud();
+}
+
+/* ---------- 绘制 ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawSlope(){
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#dff2ff');g.addColorStop(0.5,'#f4fbff');g.addColorStop(1,'#e2f2ff');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // 远山（顶部）
+  ctx.fillStyle='#b9dcf5';
+  ctx.beginPath();ctx.moveTo(0,54);ctx.lineTo(70,8);ctx.lineTo(140,54);ctx.lineTo(215,14);ctx.lineTo(290,54);ctx.lineTo(355,10);ctx.lineTo(W,54);ctx.lineTo(W,0);ctx.lineTo(0,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  [[70,8],[215,14],[355,10]].forEach(function(p){ctx.beginPath();ctx.moveTo(p[0]-17,p[1]+17);ctx.lineTo(p[0],p[1]);ctx.lineTo(p[0]+17,p[1]+17);ctx.lineTo(p[0]+6,p[1]+11);ctx.lineTo(p[0],p[1]+16);ctx.lineTo(p[0]-7,p[1]+10);ctx.closePath();ctx.fill();});
+  // 赛道边线（随距离滚动的虚线）
+  ctx.strokeStyle='rgba(90,160,220,.35)';ctx.lineWidth=4;ctx.setLineDash([26,22]);
+  ctx.lineDashOffset=-(distance*26)%48;
+  ctx.beginPath();ctx.moveTo(26,0);ctx.lineTo(26,H);ctx.moveTo(W-26,0);ctx.lineTo(W-26,H);ctx.stroke();
+  ctx.setLineDash([]);
+  // 两侧小松林
+  for(var y=-30;y<H+40;y+=64){
+    var off=((y+ (distance*26)%64));
+    drawPine(8,off-30,0.62);drawPine(W-8,off+2,0.62);
+  }
+  // 雪面闪光
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  for(var k=0;k<26;k++){var sx=(k*67+((distance*13)%W))%W,sy=(k*113+(distance*26))%H;
+    ctx.beginPath();ctx.arc(sx,sy,1.5,0,6.29);ctx.fill();}
+}
+function drawPine(x,y,s){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ctx.fillStyle='#7a4a21';ctx.fillRect(-3,16,6,12);
+  var tiers=[[30,18],[24,-2],[17,-20]];
+  tiers.forEach(function(t,idx){
+    ctx.fillStyle=['#1e6b4a','#237a54','#2a8a5f'][idx];
+    ctx.beginPath();ctx.moveTo(-t[0],t[1]);ctx.lineTo(0,t[1]-30);ctx.lineTo(t[0],t[1]);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.85)';
+    ctx.beginPath();ctx.moveTo(-t[0]*0.45,t[1]-13);ctx.lineTo(0,t[1]-30);ctx.lineTo(t[0]*0.45,t[1]-13);
+    ctx.quadraticCurveTo(0,t[1]-6,-t[0]*0.45,t[1]-13);ctx.fill();
+  });
+  ctx.restore();
+}
+function drawRock(x,y){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(90,120,150,.25)';ctx.beginPath();ctx.ellipse(0,15,26,7,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#8d9aa8';ctx.beginPath();ctx.moveTo(-24,15);ctx.lineTo(-15,-12);ctx.lineTo(2,-21);ctx.lineTo(20,-8);ctx.lineTo(25,15);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#a7b4c2';ctx.beginPath();ctx.moveTo(-15,-12);ctx.lineTo(2,-21);ctx.lineTo(6,15);ctx.lineTo(-9,15);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-15,-12);ctx.lineTo(2,-21);ctx.lineTo(13,-13);ctx.quadraticCurveTo(0,-7,-15,-12);ctx.fill();
+  ctx.restore();
+}
+function drawSnowman(x,y){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(90,120,150,.25)';ctx.beginPath();ctx.ellipse(0,24,24,6,0,0,6.29);ctx.fill();
+  ctx.fillStyle='#ffffff';ctx.strokeStyle='#c9dcea';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,12,17,0,6.29);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(0,-11,12,0,6.29);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#2b2b2b';
+  ctx.beginPath();ctx.arc(-4,-14,1.8,0,6.29);ctx.arc(4,-14,1.8,0,6.29);ctx.fill();
+  ctx.fillStyle='#ff7b2f';ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(11,-9);ctx.lineTo(0,-7);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#e63946';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-10,-1);ctx.lineTo(10,-1);ctx.stroke();
+  ctx.fillStyle='#e63946';ctx.fillRect(5,0,6,13);
+  ctx.strokeStyle='#7a4a21';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-14,6);ctx.lineTo(-26,-6);ctx.moveTo(14,6);ctx.lineTo(26,-8);ctx.stroke();
+  ctx.restore();
+}
+function drawGate(g){
+  [-g.half,g.half].forEach(function(off){
+    var x=g.cx+off;
+    ctx.strokeStyle='#445';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(x,g.y+18);ctx.lineTo(x,g.y-26);ctx.stroke();
+    ctx.fillStyle=g.color;
+    ctx.beginPath();ctx.moveTo(x,g.y-26);ctx.lineTo(x+(off<0?22:-22),g.y-19);ctx.lineTo(x,g.y-12);ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(90,120,150,.3)';ctx.beginPath();ctx.ellipse(x,g.y+19,10,3.5,0,0,6.29);ctx.fill();
+  });
+  if(!g.checked){ctx.strokeStyle=g.color;ctx.globalAlpha=0.3;ctx.lineWidth=3;ctx.setLineDash([7,7]);
+    ctx.beginPath();ctx.moveTo(g.cx-g.half,g.y+16);ctx.lineTo(g.cx+g.half,g.y+16);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
+}
+function drawItem(it){
+  var bob=Math.sin(it.ph)*4;
+  ctx.save();ctx.translate(it.x,it.y+bob);
+  var glow=ctx.createRadialGradient(0,0,2,0,0,30);
+  glow.addColorStop(0,it.kind==='star'?'rgba(255,210,63,.65)':(it.kind==='gift'?'rgba(199,125,255,.55)':'rgba(255,143,171,.6)'));
+  glow.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,30,0,6.29);ctx.fill();
+  if(it.kind==='star'){
+    ctx.rotate(Math.sin(it.ph*0.7)*0.25);
+    ctx.fillStyle='#ffd23f';ctx.strokeStyle='#e09f00';ctx.lineWidth=2;
+    ctx.beginPath();
+    for(var k=0;k<10;k++){var a=-Math.PI/2+k*Math.PI/5,r=k%2?8:18;
+      var px=Math.cos(a)*r,py=Math.sin(a)*r;k?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#7a4a00';ctx.beginPath();ctx.arc(-3.5,-1,1.7,0,6.29);ctx.arc(3.5,-1,1.7,0,6.29);ctx.fill();
+    ctx.strokeStyle='#7a4a00';ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(0,2,4.5,0.25,2.9);ctx.stroke();
+  }else if(it.kind==='gift'){
+    ctx.fillStyle='#9b5de5';rr(-15,-11,30,25,4);ctx.fill();
+    ctx.fillStyle='#7b3fd4';rr(-17,-17,34,9,4);ctx.fill();
+    ctx.fillStyle='#ffd23f';ctx.fillRect(-3,-17,6,31);
+    ctx.strokeStyle='#ffd23f';ctx.lineWidth=3.4;
+    ctx.beginPath();ctx.ellipse(-7,-21,7,4.4,-0.6,0,6.29);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(7,-21,7,4.4,0.6,0,6.29);ctx.stroke();
+  }else{
+    ctx.fillStyle='#ff4d6d';ctx.strokeStyle='#d90429';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(0,14);
+    ctx.bezierCurveTo(-20,0,-15,-16,-6,-16);ctx.bezierCurveTo(-1,-16,0,-11,0,-8);
+    ctx.bezierCurveTo(0,-11,1,-16,6,-16);ctx.bezierCurveTo(15,-16,20,0,0,14);
+    ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.ellipse(-6,-8,3.6,2.4,-0.7,0,6.29);ctx.fill();
+  }
+  ctx.restore();
+}
+function drawSkier(){
+  var blink=invincible>0&&Math.floor(timeMs/110)%2===0;
+  ctx.save();ctx.translate(skierX,SKIER_Y);
+  ctx.fillStyle='rgba(90,120,150,.3)';ctx.beginPath();ctx.ellipse(0,34,27,7,0,0,6.29);ctx.fill();
+  if(blink)ctx.globalAlpha=0.35;
+  ctx.rotate(lean*0.34);
+  var bob=Math.sin(timeMs/130)*1.6;
+  // 雪板
+  [-11,11].forEach(function(off){
+    ctx.save();ctx.translate(off,26);ctx.rotate(lean*0.22);
+    ctx.fillStyle='#e63946';rr(-3.4,-24,6.8,54,3.4);ctx.fill();
+    ctx.fillStyle='#ffd23f';ctx.fillRect(-3.4,-6,6.8,7);
+    ctx.fillStyle='#c1121f';ctx.beginPath();ctx.ellipse(0,-25,3.6,6,0,0,6.29);ctx.fill();
+    ctx.restore();
+  });
+  // 腿
+  ctx.strokeStyle='#173a5e';ctx.lineWidth=9;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-6,2+bob);ctx.lineTo(-11,24);ctx.moveTo(6,2+bob);ctx.lineTo(11,24);ctx.stroke();
+  // 雪鞋
+  ctx.fillStyle='#222';rr(-16,19,10,8,3);ctx.fill();rr(6,19,10,8,3);ctx.fill();
+  // 身体（滑雪服）
+  var bg=ctx.createLinearGradient(0,-34,0,8);bg.addColorStop(0,'#ff9f1c');bg.addColorStop(1,'#f25c05');
+  ctx.fillStyle=bg;rr(-15,-32+bob,30,38,11);ctx.fill();
+  ctx.fillStyle='#ffd23f';ctx.fillRect(-15,-13+bob,30,5);
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(0,-21+bob,4.6,0,6.29);ctx.fill();
+  // 手臂 + 雪杖
+  ctx.strokeStyle='#f25c05';ctx.lineWidth=8;
+  ctx.beginPath();ctx.moveTo(-13,-26+bob);ctx.lineTo(-24,-6+bob-lean*7);ctx.moveTo(13,-26+bob);ctx.lineTo(24,-6+bob+lean*7);ctx.stroke();
+  ctx.strokeStyle='#5a6b7a';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(-24,-6+bob-lean*7);ctx.lineTo(-31,26);ctx.moveTo(24,-6+bob+lean*7);ctx.lineTo(31,26);ctx.stroke();
+  ctx.fillStyle='#173a5e';
+  ctx.beginPath();ctx.arc(-24,-6+bob-lean*7,5,0,6.29);ctx.arc(24,-6+bob+lean*7,5,0,6.29);ctx.fill();
+  // 围巾（飘动）
+  var flutter=Math.sin(timeMs/90)*5-lean*9;
+  ctx.fillStyle='#1d6fd1';
+  ctx.beginPath();ctx.moveTo(-8,-36+bob);ctx.quadraticCurveTo(flutter-14,-48+bob,flutter-20,-62+bob);
+  ctx.lineTo(flutter-8,-65+bob);ctx.quadraticCurveTo(flutter-2,-50+bob,8,-37+bob);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffd23f';ctx.fillRect(flutter-20,-65+bob,12,4);
+  // 头 + 头盔 + 雪镜带
+  ctx.fillStyle='#ffd9b3';ctx.beginPath();ctx.arc(0,-42+bob,12.5,0,6.29);ctx.fill();
+  ctx.fillStyle='#1d6fd1';ctx.beginPath();ctx.arc(0,-44+bob,13.5,Math.PI*0.95,Math.PI*2.05);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffd23f';ctx.fillRect(-3,-58+bob,6,13);
+  ctx.fillStyle='#0b2a4a';ctx.fillRect(-13,-46+bob,26,5.5);
+  ctx.fillStyle='#ff8fab';ctx.beginPath();ctx.arc(-8,-36+bob,3.4,0,6.29);ctx.arc(8,-36+bob,3.4,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if(shake>0)ctx.translate(rand(-6,6)*shake*2,rand(-4,4)*shake*2);
+  drawSlope();
+  // 轨迹
+  ctx.strokeStyle='rgba(140,190,230,.55)';ctx.lineWidth=3;ctx.lineCap='round';
+  tracks.forEach(function(t){ctx.globalAlpha=Math.max(0,t.life)*0.7;
+    ctx.beginPath();ctx.moveTo(t.x-11,t.y);ctx.lineTo(t.x-11,t.y+9);
+    ctx.moveTo(t.x+11,t.y);ctx.lineTo(t.x+11,t.y+9);ctx.stroke();});
+  ctx.globalAlpha=1;
+  gateList.forEach(drawGate);
+  items.forEach(drawItem);
+  obstacles.forEach(function(ob){
+    if(ob.kind==='tree')drawPine(ob.x,ob.y,1.25);
+    else if(ob.kind==='rock')drawRock(ob.x,ob.y);
+    else drawSnowman(ob.x,ob.y);
+  });
+  drawSkier();
+  particles.forEach(function(p){ctx.globalAlpha=clamp(p.life*1.6,0,1);ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();});
+  ctx.globalAlpha=1;
+  floaters.forEach(function(f){ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.font='900 19px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.9)';
+    ctx.strokeText(f.text,f.x,f.y);ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);});
+  ctx.globalAlpha=1;
+  // 飘雪
+  ctx.fillStyle='rgba(255,255,255,.9)';
+  snowflakes.forEach(function(f){ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.29);ctx.fill();});
+  // 速度感
+  if(state==='playing'){
+    ctx.font='700 13px -apple-system,"PingFang SC",sans-serif';ctx.textAlign='right';
+    ctx.fillStyle='rgba(11,42,74,.65)';
+    ctx.fillText('💨 '+Math.round(speed()/7)+' km/h',W-34,24);
+    if(combo>=2){ctx.textAlign='left';ctx.fillStyle='#e63946';ctx.font='900 15px -apple-system,"PingFang SC",sans-serif';
+      ctx.fillText('🔥 连穿 ×'+combo,34,24);}
+  }
+  ctx.restore();
+}
+
+var lastTs=0;
+function frame(ts){
+  var dt=lastTs?Math.min(0.05,(ts-lastTs)/1000):0.016;
+  lastTs=ts;update(dt);draw();
+  schedule();
+}
+function schedule(){
+  if(window.requestAnimationFrame)window.requestAnimationFrame(frame);
+  else setTimeout(function(){frame(Date.now());},16);
+}
+
+/* ---------- 输入 ---------- */
+function canvasX(clientX){
+  var rect=canvas.getBoundingClientRect();
+  return (clientX-rect.left)/rect.width*W;
+}
+canvas.addEventListener('pointerdown',function(e){
+  if(state==='playing'){dragX=canvasX(e.clientX);e.preventDefault();}
+});
+canvas.addEventListener('pointermove',function(e){
+  if(dragX!==null&&state==='playing'){dragX=canvasX(e.clientX);e.preventDefault();}
+});
+function endDrag(){dragX=null;}
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',endDrag);
+canvas.addEventListener('pointerleave',endDrag);
+
+function bindHold(id,key){
+  var el=$(id);
+  function on(e){keys[key]=true;el.classList.add('on');e.preventDefault();}
+  function off(){keys[key]=false;el.classList.remove('on');}
+  el.addEventListener('pointerdown',on);
+  el.addEventListener('pointerup',off);
+  el.addEventListener('pointerleave',off);
+  el.addEventListener('pointercancel',off);
+}
+bindHold('leftBtn','left');bindHold('rightBtn','right');
+
+startBtn.addEventListener('click',function(){
+  if(state==='paused')togglePause();else startGame();
+});
+$('pauseBtn').addEventListener('click',function(){if(state==='playing'||state==='paused')togglePause();});
+$('restartBtn').addEventListener('click',startGame);
+$('soundBtn').addEventListener('click',function(){
+  soundOn=!soundOn;$('soundBtn').textContent=soundOn?'🔊':'🔇';
+});
+document.addEventListener('keydown',function(e){
+  var k=e.key;
+  if(k==='ArrowLeft'||k==='a'||k==='A'){keys.left=true;e.preventDefault();}
+  else if(k==='ArrowRight'||k==='d'||k==='D'){keys.right=true;e.preventDefault();}
+  else if(k===' '){e.preventDefault();
+    if(state==='ready'||state==='over')startGame();else togglePause();}
+  else if(k==='r'||k==='R')startGame();
+  else if(k==='p'||k==='P'){if(state==='playing'||state==='paused')togglePause();}
+  else if(k==='m'||k==='M')$('soundBtn').click();
+});
+document.addEventListener('keyup',function(e){
+  var k=e.key;
+  if(k==='ArrowLeft'||k==='a'||k==='A')keys.left=false;
+  else if(k==='ArrowRight'||k==='d'||k==='D')keys.right=false;
+});
+
+reset();draw();schedule();
+// 供自动化测试读取状态（不影响游玩）
+window.SkiGame={start:startGame,
+  getState:function(){return{state:state,score:score,distance:distance,lives:lives,
+    gatesPassed:gatesPassed,gatesTotal:gatesTotal,skierX:skierX,
+    obstacles:obstacles.length,gates:gateList.length,items:items.length};},
+  step:function(dt){update(dt);draw();}};
+})();
+</script>
+</body>
+</html>

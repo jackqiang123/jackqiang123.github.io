@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🎅 圣诞老人接礼物</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0b1e3f,#14315e 60%,#1d4a7a);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:10px 8px 24px}
+  .top{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center}
+  .top a{color:#bcd7ff;text-decoration:none;font-size:16px;padding:8px 4px}
+  h1{font-size:24px;margin:2px 0 8px;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .hud{width:100%;max-width:480px;display:flex;gap:8px;margin-bottom:8px}
+  .hud div{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;text-align:center;padding:7px 2px;font-size:14px}
+  .hud b{display:block;font-size:20px}
+  #wrap{position:relative;width:100%;max-width:480px}
+  canvas{display:block;width:100%;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:none;background:#10294f}
+  #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,20,44,.72);border-radius:16px;text-align:center;padding:20px}
+  #overlay h2{margin:0 0 8px;font-size:26px}
+  #overlay p{margin:4px 0 14px;line-height:1.65;color:#dceaff;font-size:15px}
+  button{font-size:19px;font-weight:700;border:0;border-radius:999px;padding:14px 36px;background:linear-gradient(180deg,#e8453c,#c62828);color:#fff;box-shadow:0 5px 0 #7f1616;cursor:pointer}
+  button:active{transform:translateY(3px);box-shadow:0 2px 0 #7f1616}
+  .bar{width:100%;max-width:480px;display:flex;gap:8px;margin-top:10px}
+  .bar button{flex:1;padding:13px 0;font-size:17px;background:rgba(255,255,255,.16);box-shadow:none;border:1px solid rgba(255,255,255,.35)}
+  .hint{color:#bcd7ff;font-size:13px;margin-top:10px;text-align:center;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="top"><a href="../">← 回主页</a><span id="soundBtn" style="cursor:pointer;font-size:20px;padding:8px">🔊</span></div>
+<h1>🎅 圣诞老人接礼物</h1>
+<div class="hud">
+  <div>得分<b id="score">0</b></div>
+  <div>连击<b id="combo">×1</b></div>
+  <div>时间<b id="time">60</b></div>
+  <div>最高<b id="best">0</b></div>
+</div>
+<div id="wrap">
+  <canvas id="game" width="480" height="600"></canvas>
+  <div id="overlay">
+    <h2 id="ovTitle">🎄 平安夜大派送</h2>
+    <p id="ovText">拖动圣诞老人左右移动，接住天上掉下来的礼物！<br>🎁 普通礼物 +10 · ⭐ 金礼物 +50 · 🍬 糖果 +5 秒<br>⚫ 煤块千万别接，接了扣 20 分还断连击！<br>连续接住不漏，倍率最高 ×5。60 秒能拿多少分？</p>
+    <button id="startBtn">开始派送</button>
+  </div>
+</div>
+<div class="bar">
+  <button id="leftBtn">◀ 左移</button>
+  <button id="pauseBtn">⏸ 暂停</button>
+  <button id="rightBtn">右移 ▶</button>
+</div>
+<p class="hint">手指/鼠标拖动，或按 ← → / A D 移动 · 空格暂停</p>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=480,H=600;
+var scoreEl=document.getElementById("score"),comboEl=document.getElementById("combo"),
+    timeEl=document.getElementById("time"),bestEl=document.getElementById("best"),
+    overlay=document.getElementById("overlay"),ovTitle=document.getElementById("ovTitle"),
+    ovText=document.getElementById("ovText"),startBtn=document.getElementById("startBtn"),
+    pauseBtn=document.getElementById("pauseBtn"),soundBtn=document.getElementById("soundBtn");
+var best=+(localStorage.getItem("santaGiftBest")||0);bestEl.textContent=best;
+var state="ready"; // ready | playing | paused | over
+var santa={x:W/2,vx:0},items=[],parts=[],floats=[],snow=[];
+var score=0,streak=0,timeLeft=60,elapsed=0,spawnT=0,lastTs=0,shake=0,soundOn=true;
+var keys={},dragX=null,holdDir=0;
+for(var i=0;i<90;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,s:18+Math.random()*42,ph:Math.random()*6.28});
+var houses=[];for(var hx=-10;hx<W;hx+=64)houses.push({x:hx,w:52+Math.random()*14,h:46+Math.random()*34,c:["#274b73","#31567f","#223f63"][houses.length%3]});
+var audioCtx=null;
+function beep(f,d,type){if(!soundOn)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();var o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(.14,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}catch(e){}}
+function mult(){return Math.min(5,1+Math.floor(streak/6));}
+function syncHud(){scoreEl.textContent=score;comboEl.textContent="×"+mult();timeEl.textContent=Math.ceil(Math.max(0,timeLeft));}
+function spawn(){
+  var r=Math.random(),type="gift";
+  if(r<0.16)type="coal";else if(r<0.24)type="gold";else if(r<0.30)type="candy";
+  var speed=150+elapsed*3.2+Math.random()*70;
+  items.push({x:34+Math.random()*(W-68),y:-30,vy:speed,type:type,rot:(Math.random()-.5)*.6,vr:(Math.random()-.5)*1.6,sway:Math.random()*6.28});
+}
+function burst(x,y,color){for(var j=0;j<14;j++){var a=Math.random()*6.28,sp=40+Math.random()*130;parts.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-60,life:.55,color:color});}}
+function floatText(x,y,txt,color){floats.push({x:x,y:y,txt:txt,color:color,life:.9});}
+function startGame(){
+  score=0;streak=0;timeLeft=60;elapsed=0;spawnT=0;items=[];parts=[];floats=[];santa.x=W/2;santa.vx=0;
+  state="playing";overlay.classList.add("hidden");pauseBtn.textContent="⏸ 暂停";syncHud();
+}
+function endGame(){
+  state="over";
+  if(score>best){best=score;localStorage.setItem("santaGiftBest",best);bestEl.textContent=best;}
+  ovTitle.textContent=score>=600?"🏆 传奇圣诞老人！":score>=350?"🎉 派送大成功！":"🎄 派送结束";
+  ovText.innerHTML="本局得分 <b style='font-size:22px'>"+score+"</b> 分<br>最高纪录 "+best+" 分"+(score>=best&&score>0?"（新纪录！）":"")+"<br>再来一局，挑战更高连击倍率？";
+  startBtn.textContent="再来一局";overlay.classList.remove("hidden");
+  beep(523,.18);setTimeout(function(){beep(659,.18);},140);setTimeout(function(){beep(784,.3);},280);
+}
+function catchItem(it){
+  var y=H-118;
+  if(it.type==="coal"){
+    score=Math.max(0,score-20);streak=0;shake=8;burst(it.x,y,"#555");
+    floatText(it.x,y-24,"-20 煤块!","#ff8a80");beep(140,.25,"sawtooth");
+  }else{
+    streak++;
+    var base=it.type==="gold"?50:it.type==="candy"?10:10;
+    var pts=base*mult();score+=pts;
+    if(it.type==="candy"){timeLeft+=5;floatText(it.x,y-24,"+"+pts+" ⏰+5秒","#ffd1ec");}
+    else floatText(it.x,y-24,"+"+pts+(mult()>1?" ×"+mult():""),it.type==="gold"?"#ffe082":"#b9f6ca");
+    burst(it.x,y,it.type==="gold"?"#ffd54f":it.type==="candy"?"#f48fb1":"#81d4fa");
+    beep(it.type==="gold"?1046:660+mult()*60,.14,"triangle");
+  }
+  syncHud();
+}
+function update(dt){
+  snow.forEach(function(s){s.y+=s.s*dt;s.x+=Math.sin(elapsed*1.4+s.ph)*14*dt;if(s.y>H+4){s.y=-4;s.x=Math.random()*W;}});
+  parts=parts.filter(function(p){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=260*dt;return p.life>0;});
+  floats=floats.filter(function(f){f.life-=dt;f.y-=44*dt;return f.life>0;});
+  if(shake>0)shake=Math.max(0,shake-40*dt);
+  if(state!=="playing")return;
+  elapsed+=dt;timeLeft-=dt;
+  if(timeLeft<=0){timeLeft=0;syncHud();endGame();return;}
+  // movement: drag wins, then keys/buttons with easing
+  var dir=(keys.left?-1:0)+(keys.right?1:0)+holdDir;
+  if(dragX!==null){var dx=dragX-santa.x;santa.vx=dx*14;santa.x+=dx*Math.min(1,dt*16);}
+  else{santa.vx+=dir*2600*dt;santa.vx*=Math.pow(0.0001,dt);if(!dir)santa.vx*=Math.pow(0.001,dt);santa.x+=santa.vx*dt;}
+  santa.x=Math.max(46,Math.min(W-46,santa.x));
+  spawnT-=dt;
+  var interval=Math.max(.42,.95-elapsed*.008);
+  if(spawnT<=0){spawn();spawnT=interval*(0.7+Math.random()*0.6);}
+  var catchY=H-118;
+  items=items.filter(function(it){
+    it.y+=it.vy*dt;it.rot+=it.vr*dt;it.x+=Math.sin(elapsed*2.2+it.sway)*16*dt;
+    if(it.y>=catchY-16&&it.y<=catchY+26&&Math.abs(it.x-santa.x)<58){catchItem(it);return false;}
+    if(it.y>H-58){
+      if(it.type!=="coal"){if(streak>=6)floatText(it.x,H-90,"漏了! 连击中断","#ffccbc");streak=0;syncHud();}
+      burst(it.x,H-56,"#dbeafe");return false;
+    }
+    return true;
+  });
+  syncHud();
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawGift(it){
+  ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+  var c1=it.type==="gold"?"#f9a825":it.type==="candy"?"#ec407a":"#d32f2f";
+  var c2=it.type==="gold"?"#fff8e1":it.type==="candy"?"#fff":"#ffd54f";
+  if(it.type==="candy"){
+    ctx.strokeStyle="#fff";ctx.lineWidth=11;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(0,18);ctx.lineTo(0,-6);ctx.arc(8,-6,8,Math.PI,0);ctx.stroke();
+    ctx.strokeStyle="#e53935";ctx.lineWidth=5;ctx.setLineDash([6,7]);
+    ctx.beginPath();ctx.moveTo(0,18);ctx.lineTo(0,-6);ctx.arc(8,-6,8,Math.PI,0);ctx.stroke();ctx.setLineDash([]);
+  }else if(it.type==="coal"){
+    ctx.fillStyle="#263238";ctx.beginPath();
+    ctx.moveTo(-16,10);ctx.lineTo(-12,-8);ctx.lineTo(2,-16);ctx.lineTo(16,-6);ctx.lineTo(14,12);ctx.lineTo(-4,16);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#546e7a";ctx.beginPath();ctx.moveTo(-8,-6);ctx.lineTo(2,-13);ctx.lineTo(6,-4);ctx.lineTo(-2,0);ctx.closePath();ctx.fill();
+  }else{
+    ctx.fillStyle=c1;rr(-19,-13,38,30,4);ctx.fill();
+    ctx.fillStyle=c2;ctx.fillRect(-4,-13,8,30);
+    ctx.fillStyle=c1;rr(-22,-21,44,10,4);ctx.fill();
+    ctx.fillStyle=c2;ctx.fillRect(-4,-21,8,10);
+    ctx.strokeStyle=c2;ctx.lineWidth=4;
+    ctx.beginPath();ctx.ellipse(-8,-26,8,5,-.6,0,6.29);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(8,-26,8,5,.6,0,6.29);ctx.stroke();
+    if(it.type==="gold"){ctx.fillStyle="#fff59d";ctx.font="15px sans-serif";ctx.textAlign="center";ctx.fillText("★",0,6);}
+  }
+  ctx.restore();
+}
+function drawSanta(){
+  var x=santa.x,y=H-118,lean=Math.max(-.22,Math.min(.22,santa.vx/2600));
+  ctx.save();ctx.translate(x,y);ctx.rotate(lean);
+  // sleigh
+  ctx.fillStyle="#8d2f2f";rr(-52,26,104,20,9);ctx.fill();
+  ctx.fillStyle="#c62828";rr(-52,20,104,14,7);ctx.fill();
+  ctx.strokeStyle="#ffd54f";ctx.lineWidth=4;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-58,52);ctx.lineTo(58,52);ctx.quadraticCurveTo(72,52,70,38);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-40,46);ctx.lineTo(-40,52);ctx.moveTo(40,46);ctx.lineTo(40,52);ctx.stroke();
+  // gift sack behind
+  ctx.fillStyle="#2e7d32";ctx.beginPath();ctx.ellipse(-34,8,20,24,-.25,0,6.29);ctx.fill();
+  ctx.fillStyle="#43a047";ctx.beginPath();ctx.ellipse(-40,-2,12,14,-.3,0,6.29);ctx.fill();
+  // body (red coat)
+  ctx.fillStyle="#d32f2f";ctx.beginPath();ctx.ellipse(6,12,27,26,0,0,6.29);ctx.fill();
+  ctx.fillStyle="#fff";rr(-2,-8,10,42,5);ctx.fill();
+  ctx.fillStyle="#263238";ctx.fillRect(-19,18,50,9);
+  ctx.strokeStyle="#ffd54f";ctx.lineWidth=3;ctx.strokeRect(-3,18,14,9);
+  // arms up to catch
+  ctx.strokeStyle="#d32f2f";ctx.lineWidth=13;ctx.lineCap="round";
+  var wave=Math.sin(elapsed*6)*3;
+  ctx.beginPath();ctx.moveTo(-14,2);ctx.lineTo(-40,-26+wave);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(26,2);ctx.lineTo(50,-26-wave);ctx.stroke();
+  ctx.fillStyle="#ffccbc";
+  ctx.beginPath();ctx.arc(-42,-29+wave,8,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.arc(52,-29-wave,8,0,6.29);ctx.fill();
+  // beard + face
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(6,-16,23,25,0,0,6.29);ctx.fill();
+  ctx.fillStyle="#ffccbc";ctx.beginPath();ctx.ellipse(6,-30,16,14,0,0,6.29);ctx.fill();
+  ctx.fillStyle="#ef9a9a";ctx.beginPath();ctx.arc(-4,-24,4.5,0,6.29);ctx.arc(16,-24,4.5,0,6.29);ctx.fill();
+  ctx.fillStyle="#263238";ctx.beginPath();ctx.arc(0,-32,2.4,0,6.29);ctx.arc(12,-32,2.4,0,6.29);ctx.fill();
+  ctx.fillStyle="#e57373";ctx.beginPath();ctx.arc(6,-26,3.4,0,6.29);ctx.fill();
+  // hat
+  ctx.fillStyle="#d32f2f";ctx.beginPath();ctx.moveTo(-12,-40);ctx.quadraticCurveTo(4,-66,30,-58);ctx.quadraticCurveTo(20,-46,22,-40);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#fff";rr(-14,-45,38,10,5);ctx.fill();
+  ctx.beginPath();ctx.arc(31,-57,7,0,6.29);ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0a1c3d");g.addColorStop(.7,"#173a68");g.addColorStop(1,"#24507f");
+  ctx.fillStyle=g;ctx.fillRect(-10,-10,W+20,H+20);
+  // moon + stars
+  ctx.fillStyle="#fff8e1";ctx.beginPath();ctx.arc(416,64,27,0,6.29);ctx.fill();
+  ctx.fillStyle="#0d2450";ctx.beginPath();ctx.arc(402,54,24,0,6.29);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.85)";
+  for(var s=0;s<40;s++){var sx=(s*97)%W,sy=(s*61)%300;ctx.fillRect(sx,sy,2,2);}
+  // rooftops
+  houses.forEach(function(h){
+    ctx.fillStyle=h.c;ctx.fillRect(h.x,H-58-h.h,h.w,h.h+10);
+    ctx.fillStyle="#e8f2ff";ctx.beginPath();ctx.moveTo(h.x-4,H-58-h.h);ctx.lineTo(h.x+h.w/2,H-58-h.h-20);ctx.lineTo(h.x+h.w+4,H-58-h.h);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#ffd54f";
+    ctx.fillRect(h.x+9,H-58-h.h+14,9,11);ctx.fillRect(h.x+h.w-20,H-58-h.h+14,9,11);
+    if(h.h>62)ctx.fillRect(h.x+h.w/2-5,H-58-h.h+34,9,11);
+  });
+  // snowy ground
+  ctx.fillStyle="#eef6ff";ctx.beginPath();ctx.moveTo(0,H-58);
+  for(var gx=0;gx<=W;gx+=40)ctx.quadraticCurveTo(gx+20,H-66-((gx/40)%2)*7,gx+40,H-58);
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+  items.forEach(drawGift);
+  drawSanta();
+  parts.forEach(function(p){ctx.globalAlpha=Math.max(0,p.life*1.8);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3.4,0,6.29);ctx.fill();});
+  ctx.globalAlpha=1;
+  ctx.fillStyle="#fff";snow.forEach(function(s){ctx.globalAlpha=.55+s.r*.18;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill();});
+  ctx.globalAlpha=1;
+  ctx.textAlign="center";ctx.font="bold 19px sans-serif";
+  floats.forEach(function(f){ctx.globalAlpha=Math.min(1,f.life*1.6);ctx.fillStyle=f.color;ctx.strokeStyle="rgba(0,0,0,.45)";ctx.lineWidth=3;ctx.strokeText(f.txt,f.x,f.y);ctx.fillText(f.txt,f.x,f.y);});
+  ctx.globalAlpha=1;
+  if(state==="paused"){ctx.fillStyle="rgba(8,20,44,.55)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.font="bold 30px sans-serif";ctx.fillText("⏸ 已暂停",W/2,H/2);}
+  ctx.restore();
+}
+function loop(ts){
+  var dt=Math.min(.05,(ts-lastTs)/1000||0);lastTs=ts;
+  update(dt);draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);syncHud();
+// input
+function toGameX(clientX){var r=cv.getBoundingClientRect();return (clientX-r.left)/r.width*W;}
+cv.addEventListener("pointerdown",function(e){dragX=toGameX(e.clientX);cv.setPointerCapture(e.pointerId);});
+cv.addEventListener("pointermove",function(e){if(dragX!==null)dragX=toGameX(e.clientX);});
+function endDrag(){dragX=null;}
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
+document.addEventListener("keydown",function(e){
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")keys.left=true;
+  if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")keys.right=true;
+  if(e.key===" "){e.preventDefault();togglePause();}
+  if(e.key==="Enter"&&state!=="playing")startGame();
+});
+document.addEventListener("keyup",function(e){
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")keys.left=false;
+  if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")keys.right=false;
+});
+function hold(id,dir){var el=document.getElementById(id);
+  el.addEventListener("pointerdown",function(e){e.preventDefault();holdDir=dir;});
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,function(){if(holdDir===dir)holdDir=0;});});
+}
+hold("leftBtn",-1);hold("rightBtn",1);
+function togglePause(){
+  if(state==="playing"){state="paused";pauseBtn.textContent="▶ 继续";}
+  else if(state==="paused"){state="playing";pauseBtn.textContent="⏸ 暂停";}
+}
+pauseBtn.addEventListener("click",togglePause);
+startBtn.addEventListener("click",startGame);
+soundBtn.addEventListener("click",function(){soundOn=!soundOn;soundBtn.textContent=soundOn?"🔊":"🔇";});
+// expose for self-test
+window.__santaGame={start:startGame,getState:function(){return state;},getScore:function(){return score;},
+  getItems:function(){return items;},getSanta:function(){return santa;},setTime:function(t){timeLeft=t;},
+  dropAt:function(x,type){items.push({x:x,y:H-140,vy:200,type:type||"gift",rot:0,vr:0,sway:0});}};
+})();
+</script>
+</body>
+</html>
