@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>汉堡小店大作战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,#2b1a12 0%,#4a2c1a 55%,#33200f 100%);
+    color:#fff7ea;min-height:100vh;
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:10px 12px 22px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .back{color:#ffd9a0;text-decoration:none;font-size:15px;font-weight:700;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,217,160,.4);
+    padding:8px 14px;border-radius:999px}
+  .back:active{transform:scale(.96)}
+  h1{font-size:24px;margin:0;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+  .sound{background:rgba(255,255,255,.1);border:1px solid rgba(255,217,160,.4);color:#fff7ea;
+    width:42px;height:42px;border-radius:50%;font-size:19px;cursor:pointer}
+  .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 10px}
+  .hud .cell{background:rgba(0,0,0,.32);border:1px solid rgba(255,217,160,.25);
+    border-radius:14px;padding:7px 4px;text-align:center}
+  .hud .lab{font-size:11px;color:#ffcf9e;letter-spacing:2px}
+  .hud .val{font-size:21px;font-weight:800;line-height:1.25}
+  .hud .val.warn{color:#ff7b6b;animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.14)}}
+
+  .order{background:linear-gradient(180deg,#fff8ec,#ffe9c9);color:#5a3a1a;border-radius:18px;
+    padding:10px 12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .order-head{display:flex;align-items:center;gap:10px}
+  .customer{font-size:44px;line-height:1;filter:drop-shadow(0 3px 3px rgba(0,0,0,.25))}
+  .customer.happy{animation:bounce .45s ease}
+  .customer.angry{animation:shakeX .45s ease}
+  @keyframes bounce{0%{transform:translateY(0)}40%{transform:translateY(-12px) scale(1.12)}100%{transform:translateY(0)}}
+  @keyframes shakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .order-title{font-weight:800;font-size:16px}
+  .order-phrase{font-size:13px;color:#96682f;margin-top:2px}
+  .patience{flex:1;margin-left:4px}
+  .patience .plab{font-size:11px;color:#96682f;text-align:right;margin-bottom:3px}
+  .pbar{height:12px;background:#ecd9b8;border-radius:999px;overflow:hidden}
+  .pfill{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#57c256,#a8dd5a);
+    transition:width .12s linear}
+  .pfill.low{background:linear-gradient(90deg,#e64533,#f28c3c)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:3px;background:#fff;border:2px solid #ecd9b8;
+    border-radius:999px;padding:4px 10px;font-size:14px;font-weight:700;color:#8a6a3d;transition:all .15s}
+  .chip.next{border-color:#f28c3c;background:#fff3df;color:#5a3a1a;transform:scale(1.1);
+    box-shadow:0 3px 10px rgba(242,140,60,.45)}
+  .chip.done{opacity:.38;text-decoration:line-through;transform:scale(.94)}
+  .arrow{color:#c9a468;font-weight:800}
+
+  .stage{position:relative;margin-top:12px;border-radius:20px;overflow:hidden;
+    background:
+      repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 46px,transparent 46px 48px),
+      linear-gradient(180deg,#ffe3ba 0%,#ffd9a3 58%,#c98a4b 58.2%,#a96f35 100%);
+    box-shadow:inset 0 0 0 2px rgba(255,217,160,.35),0 8px 22px rgba(0,0,0,.4);
+    min-height:308px}
+  .awning{height:30px;background:repeating-linear-gradient(90deg,#d64541 0 34px,#fff4e0 34px 68px);
+    border-bottom:4px solid rgba(0,0,0,.14);border-radius:0 0 14px 14px}
+  .sign{position:absolute;top:40px;left:50%;transform:translateX(-50%);background:#5a3a1a;color:#ffd9a0;
+    font-weight:800;letter-spacing:4px;font-size:14px;padding:5px 16px 5px 20px;border-radius:999px;
+    box-shadow:0 4px 10px rgba(0,0,0,.3);white-space:nowrap}
+  .stack-zone{position:absolute;left:0;right:0;bottom:26px;display:flex;flex-direction:column;align-items:center}
+  .stack{display:flex;flex-direction:column-reverse;align-items:center;filter:drop-shadow(0 4px 4px rgba(90,50,10,.35))}
+  .stack.shake{animation:shakeX .35s ease}
+  .plate{width:250px;height:26px;margin-top:-4px;border-radius:50%;
+    background:radial-gradient(ellipse at 50% 38%,#ffffff 0%,#dfe9f2 55%,#aebfd0 100%);
+    box-shadow:0 8px 14px rgba(90,50,10,.45)}
+  .layer{position:relative;flex:none;animation:drop .28s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes drop{from{transform:translateY(-64px);opacity:.4}to{transform:translateY(0);opacity:1}}
+  .ly-bun-bottom{width:192px;height:24px;margin-bottom:-2px;
+    background:linear-gradient(180deg,#f7c873,#e09a3e 70%,#c67c2a);border-radius:10px 10px 20px 20px}
+  .ly-bun-top{width:198px;height:46px;margin-bottom:-4px;
+    background:
+      radial-gradient(ellipse 7px 4px at 30% 34%,#fff3d6 98%,transparent),
+      radial-gradient(ellipse 7px 4px at 52% 22%,#fff3d6 98%,transparent),
+      radial-gradient(ellipse 7px 4px at 72% 36%,#fff3d6 98%,transparent),
+      radial-gradient(ellipse 7px 4px at 42% 52%,#fff3d6 98%,transparent),
+      radial-gradient(ellipse 7px 4px at 64% 56%,#fff3d6 98%,transparent),
+      linear-gradient(180deg,#f9cf82,#eda94c 65%,#d98a35);
+    border-radius:100px 100px 14px 14px}
+  .ly-lettuce{width:216px;height:17px;margin:-3px 0;
+    background:radial-gradient(circle at 12px 4px,#7ed957 11px,#4da83c 12px,transparent 13px);
+    background-size:26px 17px;background-repeat:repeat-x}
+  .ly-tomato{width:182px;height:15px;margin:-1px 0;border-radius:8px;
+    background:radial-gradient(ellipse 9px 4px at 24% 50%,#ffb3a0 98%,transparent),
+      radial-gradient(ellipse 9px 4px at 50% 50%,#ffb3a0 98%,transparent),
+      radial-gradient(ellipse 9px 4px at 76% 50%,#ffb3a0 98%,transparent),
+      linear-gradient(180deg,#f2604c,#d63c2a)}
+  .ly-cheese{width:204px;height:15px;margin:-2px 0;
+    background:linear-gradient(180deg,#ffc93c,#f5a623);
+    clip-path:polygon(0 0,100% 0,100% 42%,88% 42%,84% 100%,76% 42%,58% 42%,54% 88%,46% 42%,28% 42%,24% 100%,16% 42%,0 42%)}
+  .ly-patty{width:194px;height:23px;margin:-1px 0;border-radius:12px;
+    background:radial-gradient(circle 3px at 20% 40%,#8a5a33 98%,transparent),
+      radial-gradient(circle 3px at 45% 65%,#8a5a33 98%,transparent),
+      radial-gradient(circle 3px at 68% 35%,#8a5a33 98%,transparent),
+      radial-gradient(circle 3px at 85% 60%,#8a5a33 98%,transparent),
+      linear-gradient(180deg,#7c4a26,#5d3418)}
+  .ly-egg{width:188px;height:19px;margin:-2px 0;border-radius:50% 46% 52% 48%/70% 80% 60% 70%;
+    background:radial-gradient(circle 13px at 50% 50%,#ffb52e 60%,#f59b12 98%,transparent 100%),
+      linear-gradient(180deg,#fffdf4,#f3ead2)}
+  .ly-bacon{width:192px;height:15px;margin:-1px 0;border-radius:8px;
+    background:repeating-linear-gradient(93deg,#c73e4e 0 16px,#f6c9c0 16px 22px,#a92c3c 22px 38px)}
+  .ly-pickle{width:178px;height:14px;margin:-1px 0;border-radius:8px;
+    background:radial-gradient(ellipse 16px 6px at 18% 50%,#8fce62 62%,#4e8f36 98%,transparent),
+      radial-gradient(ellipse 16px 6px at 50% 50%,#8fce62 62%,#4e8f36 98%,transparent),
+      radial-gradient(ellipse 16px 6px at 82% 50%,#8fce62 62%,#4e8f36 98%,transparent)}
+  .toast{position:absolute;top:78px;left:0;right:0;text-align:center;font-size:19px;font-weight:800;
+    color:#5a3a1a;text-shadow:0 1px 0 #fff3df;pointer-events:none;min-height:26px;padding:0 10px}
+  .float-score{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:30px;
+    font-weight:900;color:#2e8b3a;text-shadow:0 2px 0 #fff;pointer-events:none;animation:floatUp 1s ease forwards}
+  @keyframes floatUp{from{opacity:0;transform:translate(-50%,16px) scale(.8)}
+    25%{opacity:1}to{opacity:0;transform:translate(-50%,-52px) scale(1.15)}}
+  .confetti{position:absolute;width:9px;height:13px;border-radius:2px;pointer-events:none;animation:fall 1.05s ease-in forwards}
+  @keyframes fall{to{transform:translateY(240px) rotate(620deg);opacity:0}}
+
+  .overlay{position:absolute;inset:0;background:rgba(43,26,18,.78);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:22px;z-index:5}
+  .overlay.hidden{display:none}
+  .overlay .big{font-size:56px}
+  .overlay h2{margin:8px 0 6px;font-size:27px}
+  .overlay p{margin:4px 0;color:#ffe3ba;line-height:1.75;font-size:15px}
+  .start-btn{margin-top:16px;background:linear-gradient(180deg,#ffb03a,#f28c1e);color:#fff;border:none;
+    font-size:21px;font-weight:900;letter-spacing:2px;padding:15px 46px;border-radius:999px;cursor:pointer;
+    box-shadow:0 6px 0 #b85f0e,0 12px 22px rgba(0,0,0,.4)}
+  .start-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #b85f0e}
+
+  .tools{display:flex;gap:8px;margin-top:12px}
+  .tool{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,217,160,.35);color:#fff7ea;
+    border-radius:14px;padding:11px 0;font-size:15px;font-weight:700;cursor:pointer}
+  .tool:active{transform:scale(.96)}
+  .tool:disabled{opacity:.4}
+  .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:10px}
+  .ing{position:relative;border:none;border-radius:18px;padding:10px 2px 8px;cursor:pointer;color:#5a3a1a;
+    background:linear-gradient(180deg,#fff8ec,#ffe3ba);box-shadow:0 5px 0 #c98a4b,0 8px 14px rgba(0,0,0,.3);
+    font-family:inherit}
+  .ing:active{transform:translateY(4px);box-shadow:0 1px 0 #c98a4b}
+  .ing .emo{font-size:31px;line-height:1.15;display:block}
+  .ing .nm{font-size:14px;font-weight:800;display:block}
+  .ing .key{position:absolute;top:5px;left:7px;font-size:11px;font-weight:800;color:#b98a4e;
+    background:rgba(201,138,75,.18);border-radius:6px;padding:1px 5px}
+  .ing.top-bun{background:linear-gradient(180deg,#ffd98a,#f5b84e);box-shadow:0 5px 0 #b8761e,0 8px 14px rgba(0,0,0,.3)}
+  .ing:disabled{opacity:.45}
+  .hint{text-align:center;color:#ffcf9e;font-size:13px;margin-top:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <h1>🍔 汉堡小店</h1>
+    <button class="sound" id="soundBtn" aria-label="音效开关">🔊</button>
+  </div>
+
+  <div class="hud">
+    <div class="cell"><div class="lab">时间</div><div class="val" id="hudTime">90</div></div>
+    <div class="cell"><div class="lab">金币</div><div class="val" id="hudScore">0</div></div>
+    <div class="cell"><div class="lab">已出餐</div><div class="val" id="hudServed">0</div></div>
+    <div class="cell"><div class="lab">连击</div><div class="val" id="hudCombo">×0</div></div>
+  </div>
+
+  <div class="order">
+    <div class="order-head">
+      <div class="customer" id="customer">🐰</div>
+      <div>
+        <div class="order-title" id="orderTitle">小兔子的订单</div>
+        <div class="order-phrase" id="orderPhrase">照着顺序叠，最后盖上面包！</div>
+      </div>
+      <div class="patience">
+        <div class="plab">耐心</div>
+        <div class="pbar"><div class="pfill" id="pfill"></div></div>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="awning"></div>
+    <div class="sign">🍔 汉堡小店 🍟</div>
+    <div class="toast" id="toast"></div>
+    <div class="stack-zone">
+      <div class="stack" id="stack"></div>
+      <div class="plate"></div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="big">🍔</div>
+      <h2 id="ovTitle">汉堡小店开张啦！</h2>
+      <p id="ovText">客人点什么，你就照顺序叠什么：<br>点食材按钮一层层往上叠，最后盖上面包出餐。<br>90 秒内尽量多出餐，客人等太久会走掉哦！</p>
+      <button class="start-btn" id="startBtn">开始营业</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button class="tool" id="undoBtn">↩️ 撤一层</button>
+    <button class="tool" id="trashBtn">🗑️ 重做这个</button>
+    <button class="tool" id="pauseBtn">⏸️ 暂停</button>
+  </div>
+
+  <div class="pad" id="pad"></div>
+  <div class="hint">点食材按钮叠汉堡 · 键盘 1–8 也能叠 · 退格键撤一层<br>出餐越快小费越多，连着出餐连击加成！</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var INGREDIENTS=[
+  {id:'lettuce',name:'生菜',emo:'🥬'},
+  {id:'tomato',name:'番茄',emo:'🍅'},
+  {id:'cheese',name:'芝士',emo:'🧀'},
+  {id:'patty',name:'肉饼',emo:'🥩'},
+  {id:'egg',name:'煎蛋',emo:'🍳'},
+  {id:'bacon',name:'培根',emo:'🥓'},
+  {id:'pickle',name:'酸黄瓜',emo:'🥒'},
+  {id:'top',name:'盖面包',emo:'🍞'}
+];
+var FILLINGS=['lettuce','tomato','cheese','patty','egg','bacon','pickle'];
+var CUSTOMERS=[
+  {emo:'🐰',name:'小兔子',phrase:'要多多生菜，谢谢！'},
+  {emo:'🐼',name:'小熊猫',phrase:'肚子咕咕叫啦，快一点哦！'},
+  {emo:'🦊',name:'小狐狸',phrase:'我要一个香香的汉堡！'},
+  {emo:'🐸',name:'小青蛙',phrase:'呱！照单子做就好啦！'},
+  {emo:'🐵',name:'小猴子',phrase:'叠高一点，我吃得下！'},
+  {emo:'🐷',name:'小猪猪',phrase:'肉肉多一点最开心！'},
+  {emo:'🦉',name:'猫头鹰',phrase:'慢慢来，叠整齐就好。'},
+  {emo:'🐧',name:'小企鹅',phrase:'要热乎乎的汉堡！'}
+];
+var GAME_SECONDS=90;
+
+function $(id){return document.getElementById(id);}
+var els={
+  time:$('hudTime'),score:$('hudScore'),served:$('hudServed'),combo:$('hudCombo'),
+  customer:$('customer'),orderTitle:$('orderTitle'),orderPhrase:$('orderPhrase'),
+  pfill:$('pfill'),chips:$('chips'),stack:$('stack'),stage:$('stage'),toast:$('toast'),
+  overlay:$('overlay'),ovTitle:$('ovTitle'),ovText:$('ovText'),startBtn:$('startBtn'),
+  pad:$('pad'),undoBtn:$('undoBtn'),trashBtn:$('trashBtn'),pauseBtn:$('pauseBtn'),
+  soundBtn:$('soundBtn')
+};
+function ingById(id){
+  for(var i=0;i<INGREDIENTS.length;i++){if(INGREDIENTS[i].id===id)return INGREDIENTS[i];}
+  return INGREDIENTS[0];
+}
+
+var G={
+  playing:false,paused:false,locked:false,
+  timeLeft:GAME_SECONDS,score:0,served:0,lost:0,combo:0,bestCombo:0,mistakes:0,
+  order:[],built:[],customer:null,patience:1,patienceMax:1,
+  sound:true,best:0,lastTick:0,timerId:null
+};
+try{G.best=parseInt(localStorage.getItem('burger-shop-best')||'0',10)||0;}catch(e){G.best=0;}
+
+/* ---------- sound ---------- */
+var audioCtx=null;
+function beep(freq,dur,type,delay,vol){
+  if(!G.sound)return;
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    var t=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start(t);o.stop(t+dur+0.02);
+  }catch(e){}
+}
+function sndTap(){beep(520+Math.random()*120,0.09,'triangle',0,0.1);}
+function sndWrong(){beep(160,0.18,'sawtooth',0,0.07);beep(120,0.2,'sawtooth',0.08,0.07);}
+function sndServe(){[523,659,784,1047].forEach(function(f,i){beep(f,0.16,'triangle',i*0.08,0.12);});}
+function sndLeave(){beep(392,0.16,'sine',0,0.1);beep(311,0.22,'sine',0.14,0.1);}
+
+/* ---------- order ---------- */
+function makeOrder(){
+  var count=Math.min(3+Math.floor(G.served/4),6);
+  var fillings=[];
+  var pattyPos=Math.floor(Math.random()*count);
+  for(var i=0;i<count;i++){
+    if(i===pattyPos){fillings.push('patty');continue;}
+    var pick;
+    do{pick=FILLINGS[Math.floor(Math.random()*FILLINGS.length)];}
+    while(fillings.length&&fillings[fillings.length-1]===pick);
+    fillings.push(pick);
+  }
+  G.order=fillings.concat(['top']);
+  G.built=[];
+  var c;
+  do{c=CUSTOMERS[Math.floor(Math.random()*CUSTOMERS.length)];}
+  while(G.customer&&c.name===G.customer.name);
+  G.customer=c;
+  G.patienceMax=16+count*4;
+  G.patience=G.patienceMax;
+  renderOrder();
+  renderStack();
+}
+function renderOrder(){
+  els.customer.textContent=G.customer.emo;
+  els.customer.className='customer';
+  els.orderTitle.textContent=G.customer.name+'的订单';
+  els.orderPhrase.textContent=G.customer.phrase;
+  els.chips.innerHTML='';
+  G.order.forEach(function(id,idx){
+    if(idx>0){
+      var ar=document.createElement('span');ar.className='arrow';ar.textContent='→';
+      els.chips.appendChild(ar);
+    }
+    var chip=document.createElement('span');
+    chip.className='chip'+(idx<G.built.length?' done':(idx===G.built.length?' next':''));
+    chip.textContent=ingById(id).emo+' '+ingById(id).name;
+    els.chips.appendChild(chip);
+  });
+  updatePatienceBar();
+}
+function updatePatienceBar(){
+  var pct=Math.max(0,Math.min(100,G.patience/G.patienceMax*100));
+  els.pfill.style.width=pct+'%';
+  els.pfill.className='pfill'+(pct<30?' low':'');
+}
+function renderStack(){
+  els.stack.innerHTML='';
+  var bottom=document.createElement('div');
+  bottom.className='layer ly-bun-bottom';
+  els.stack.appendChild(bottom);
+  G.built.forEach(function(id){
+    var d=document.createElement('div');
+    d.className='layer '+(id==='top'?'ly-bun-top':'ly-'+id);
+    els.stack.appendChild(d);
+  });
+}
+function renderHud(){
+  els.time.textContent=Math.ceil(Math.max(0,G.timeLeft));
+  els.time.className='val'+(G.playing&&G.timeLeft<=10?' warn':'');
+  els.score.textContent=G.score;
+  els.served.textContent=G.served;
+  els.combo.textContent='×'+G.combo;
+}
+var toastTimer=null;
+function toast(msg){
+  els.toast.textContent=msg;
+  if(toastTimer)clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){els.toast.textContent='';},1600);
+}
+function confetti(){
+  var colors=['#f28c3c','#57c256','#ffd93c','#ff6b9d','#4db8ff'];
+  for(var i=0;i<26;i++){
+    var c=document.createElement('div');
+    c.className='confetti';
+    c.style.left=(18+Math.random()*64)+'%';
+    c.style.top='90px';
+    c.style.background=colors[i%colors.length];
+    c.style.animationDelay=(Math.random()*0.18)+'s';
+    els.stage.appendChild(c);
+    (function(node){setTimeout(function(){if(node.parentNode)node.parentNode.removeChild(node);},1500);})(c);
+  }
+}
+function floatScore(text){
+  var f=document.createElement('div');
+  f.className='float-score';f.textContent=text;
+  els.stage.appendChild(f);
+  setTimeout(function(){if(f.parentNode)f.parentNode.removeChild(f);},1050);
+}
+
+/* ---------- gameplay ---------- */
+function tapIngredient(id){
+  if(!G.playing||G.paused||G.locked)return;
+  var expected=G.order[G.built.length];
+  if(id!==expected){
+    G.mistakes++;
+    G.patience=Math.max(0.5,G.patience-2);
+    els.stack.classList.remove('shake');
+    void els.stack.offsetWidth;
+    els.stack.classList.add('shake');
+    toast('不对哦，下一个是 '+ingById(expected).emo+' '+ingById(expected).name);
+    sndWrong();
+    updatePatienceBar();
+    return;
+  }
+  G.built.push(id);
+  renderStack();
+  renderOrder();
+  sndTap();
+  if(G.built.length>=G.order.length)serve();
+}
+function serve(){
+  G.locked=true;
+  G.served++;
+  G.combo++;
+  if(G.combo>G.bestCombo)G.bestCombo=G.combo;
+  var layers=G.order.length;
+  var tip=Math.round(30*(G.patience/G.patienceMax));
+  var comboBonus=Math.min(G.combo-1,8)*5;
+  var gain=20+layers*10+tip+comboBonus;
+  G.score+=gain;
+  els.customer.className='customer happy';
+  toast('出餐啦！'+G.customer.name+'开心极了 😋');
+  floatScore('+'+gain+' 🪙');
+  confetti();
+  sndServe();
+  renderHud();
+  setTimeout(function(){
+    G.locked=false;
+    if(G.playing)makeOrder();
+  },750);
+}
+function customerLeaves(){
+  G.lost++;
+  G.combo=0;
+  els.customer.className='customer angry';
+  toast(G.customer.name+'等太久，走掉啦… 😢');
+  sndLeave();
+  G.locked=true;
+  renderHud();
+  setTimeout(function(){
+    G.locked=false;
+    if(G.playing)makeOrder();
+  },800);
+}
+function undo(){
+  if(!G.playing||G.paused||G.locked||!G.built.length)return;
+  G.built.pop();
+  renderStack();renderOrder();sndTap();
+}
+function trash(){
+  if(!G.playing||G.paused||G.locked||!G.built.length)return;
+  G.built=[];
+  renderStack();renderOrder();
+  toast('重新叠这个汉堡！');
+  sndTap();
+}
+
+function tick(){
+  if(!G.playing||G.paused)return;
+  var now=Date.now();
+  var dt=(now-G.lastTick)/1000;
+  G.lastTick=now;
+  if(dt>0.5)dt=0.5;
+  G.timeLeft-=dt;
+  if(!G.locked){
+    G.patience-=dt;
+    updatePatienceBar();
+    if(G.patience<=0){customerLeaves();}
+  }
+  renderHud();
+  if(G.timeLeft<=0)gameOver();
+}
+function startGame(){
+  G.playing=true;G.paused=false;G.locked=false;
+  G.timeLeft=GAME_SECONDS;G.score=0;G.served=0;G.lost=0;
+  G.combo=0;G.bestCombo=0;G.mistakes=0;G.customer=null;
+  els.overlay.classList.add('hidden');
+  els.pauseBtn.textContent='⏸️ 暂停';
+  makeOrder();
+  renderHud();
+  toast('开张啦，第一位客人来咯！');
+  G.lastTick=Date.now();
+  if(G.timerId)clearInterval(G.timerId);
+  G.timerId=setInterval(tick,100);
+  beep(659,0.12,'triangle',0,0.1);beep(880,0.16,'triangle',0.1,0.1);
+}
+function gameOver(){
+  G.playing=false;
+  if(G.timerId)clearInterval(G.timerId);
+  G.timeLeft=0;renderHud();
+  var isBest=G.score>G.best;
+  if(isBest){
+    G.best=G.score;
+    try{localStorage.setItem('burger-shop-best',String(G.best));}catch(e){}
+  }
+  var title,emo;
+  if(G.served>=14){emo='🏆';title='汉堡大师！';}
+  else if(G.served>=10){emo='🎉';title='生意兴隆！';}
+  else if(G.served>=6){emo='🍔';title='打烊啦，干得不错！';}
+  else{emo='🌙';title='打烊啦！';}
+  els.overlay.querySelector('.big').textContent=emo;
+  els.ovTitle.textContent=title;
+  els.ovText.innerHTML=
+    '出餐 <b>'+G.served+'</b> 个 · 金币 <b>'+G.score+'</b> 🪙<br>'+
+    '最高连击 ×'+G.bestCombo+(G.lost?' · 走掉 '+G.lost+' 位客人':' · 一位客人也没走掉！')+'<br>'+
+    (isBest?'🎊 新纪录！':'最高纪录 '+G.best+' 🪙');
+  els.startBtn.textContent='再开一天';
+  els.overlay.classList.remove('hidden');
+  sndServe();
+}
+function togglePause(){
+  if(!G.playing)return;
+  G.paused=!G.paused;
+  els.pauseBtn.textContent=G.paused?'▶️ 继续':'⏸️ 暂停';
+  if(!G.paused)G.lastTick=Date.now();
+  toast(G.paused?'暂停一下，喝口水 🥤':'继续营业！');
+}
+
+/* ---------- build ingredient pad ---------- */
+INGREDIENTS.forEach(function(ing,idx){
+  var b=document.createElement('button');
+  b.className='ing'+(ing.id==='top'?' top-bun':'');
+  b.setAttribute('data-ing',ing.id);
+  b.innerHTML='<span class="key">'+(idx+1)+'</span><span class="emo">'+ing.emo+
+    '</span><span class="nm">'+ing.name+'</span>';
+  b.addEventListener('click',function(){tapIngredient(ing.id);});
+  els.pad.appendChild(b);
+});
+els.startBtn.addEventListener('click',startGame);
+els.undoBtn.addEventListener('click',undo);
+els.trashBtn.addEventListener('click',trash);
+els.pauseBtn.addEventListener('click',togglePause);
+els.soundBtn.addEventListener('click',function(){
+  G.sound=!G.sound;
+  els.soundBtn.textContent=G.sound?'🔊':'🔇';
+  if(G.sound)sndTap();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key>='1'&&e.key<='8'){
+    tapIngredient(INGREDIENTS[parseInt(e.key,10)-1].id);
+  }else if(e.key==='Backspace'){
+    e.preventDefault();undo();
+  }else if(e.key==='Enter'||e.key===' '){
+    if(!G.playing){e.preventDefault();startGame();}
+  }else if(e.key==='p'||e.key==='P'){
+    togglePause();
+  }
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&G.playing&&!G.paused)togglePause();
+});
+
+/* preview order behind the start overlay */
+makeOrder();
+renderHud();
+window.BurgerGame={state:G,start:startGame,tap:tapIngredient,undo:undo,gameOver:gameOver};
+})();
+</script>
+</body>
+</html>
