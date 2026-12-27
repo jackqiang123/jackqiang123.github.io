@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>快艇骰子大作战 · 游戏小站</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(120% 90% at 50% 0%,#1d6f5a 0%,#14503f 55%,#0c352a 100%);min-height:100vh;color:#f4f1e6;user-select:none;-webkit-user-select:none}
+  .wrap{max-width:560px;margin:0 auto;padding:10px 12px 26px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 8px}
+  .back{color:#ffe9a8;text-decoration:none;font-weight:700;font-size:15px;background:rgba(0,0,0,.25);padding:8px 14px;border-radius:999px}
+  .icon-btn{background:rgba(0,0,0,.25);border:none;color:#fff;font-size:18px;width:40px;height:40px;border-radius:50%;cursor:pointer}
+  h1{text-align:center;font-size:27px;letter-spacing:2px;text-shadow:0 3px 14px rgba(0,0,0,.5)}
+  .subtitle{text-align:center;color:#cfe8d8;font-size:13px;margin:4px 0 10px;line-height:1.6}
+  .scorebar{display:flex;gap:10px;margin-bottom:10px}
+  .score-card{flex:1;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.14);border-radius:16px;padding:8px 10px;text-align:center;transition:.2s}
+  .score-card.active{border-color:#ffd93d;box-shadow:0 0 0 3px rgba(255,217,61,.25)}
+  .score-card .who{font-size:14px;font-weight:700}
+  .score-card .pts{font-size:28px;font-weight:900;line-height:1.15;color:#ffd93d}
+  .score-card .sub{font-size:11px;color:#b9d8c6}
+  .tray{background:linear-gradient(180deg,#8a5a33,#6f4423);border-radius:22px;padding:12px;box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 14px 30px rgba(0,0,0,.4)}
+  .felt{background:radial-gradient(110% 130% at 50% 20%,#27a37c,#17805f 70%,#11684e);border-radius:16px;padding:16px 10px 12px;box-shadow:inset 0 6px 18px rgba(0,0,0,.35)}
+  .dice-row{display:flex;justify-content:center;gap:9px;min-height:74px;align-items:center}
+  .die{width:62px;height:62px;background:linear-gradient(145deg,#ffffff,#e8e4d8);border-radius:14px;box-shadow:0 6px 12px rgba(0,0,0,.35),inset 0 -3px 6px rgba(0,0,0,.12);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:9px;cursor:pointer;position:relative;transition:transform .15s,box-shadow .15s;border:3px solid transparent}
+  .die .pip{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#5a5a6e,#23232e);place-self:center;visibility:hidden}
+  .die .pip.on{visibility:visible}
+  .die .pip.red{background:radial-gradient(circle at 35% 35%,#ff8a8a,#c0392b)}
+  .die.held{border-color:#ffd93d;transform:translateY(-7px);box-shadow:0 12px 16px rgba(0,0,0,.4),0 0 0 3px rgba(255,217,61,.35)}
+  .die.held::after{content:"🔒";position:absolute;top:-13px;right:-9px;font-size:15px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+  .die.rolling{animation:shake .45s ease}
+  @keyframes shake{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(-13deg) translateY(-9px)}55%{transform:rotate(11deg) translateY(2px)}80%{transform:rotate(-6deg) translateY(-4px)}100%{transform:rotate(0)}}
+  .die.empty{opacity:.35;cursor:default}
+  .status{text-align:center;min-height:24px;font-size:15px;font-weight:700;margin:10px 4px 2px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .rolls-left{text-align:center;font-size:12px;color:#d8f0e2;min-height:16px}
+  .controls{display:flex;gap:10px;margin-top:10px}
+  .btn{flex:1;border:none;border-radius:16px;padding:16px 8px;font-size:18px;font-weight:900;cursor:pointer;transition:.15s;font-family:inherit}
+  .btn:active{transform:scale(.97)}
+  .btn-roll{background:linear-gradient(180deg,#ffd93d,#f5a623);color:#5a3a00;box-shadow:0 6px 0 #b97a0e,0 12px 22px rgba(0,0,0,.35)}
+  .btn-roll:disabled{opacity:.45;box-shadow:none;cursor:default}
+  .btn-side{flex:0 0 92px;background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.3);font-size:15px}
+  .btn-side:disabled{opacity:.4}
+  .sheet{margin-top:14px;background:rgba(255,253,245,.97);color:#33302a;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.35)}
+  .sheet-head{display:grid;grid-template-columns:1fr 62px 62px;background:#14503f;color:#fff;font-weight:800;font-size:13px;padding:9px 12px;text-align:center}
+  .sheet-head span:first-child{text-align:left}
+  .cat-row{display:grid;grid-template-columns:1fr 62px 62px;align-items:center;padding:7px 12px;border-bottom:1px solid #eee5d0;font-size:14px}
+  .cat-row .name{font-weight:700}
+  .cat-row .desc{font-size:11px;color:#9a917e;font-weight:400}
+  .cat-row .cell{text-align:center;font-weight:800;font-size:16px}
+  .cat-row .cell.filled{color:#14503f}
+  .cat-row .cell.ai-filled{color:#8a5a33}
+  .cat-row.pickable{cursor:pointer;background:#fffbe9}
+  .cat-row.pickable:hover{background:#fff3c4}
+  .cat-row.pickable .cell.preview{color:#d98e00;border:2px dashed #f0b429;border-radius:9px;padding:2px 0;margin:0 6px}
+  .cat-row.best{background:#eaffea}
+  .cat-row.best .name::after{content:" ⭐推荐";color:#1d9e57;font-size:12px}
+  .bonus-row{background:#f3ecd9;font-size:13px}
+  .total-row{background:#14503f;color:#ffd93d;font-weight:900}
+  .total-row .cell{color:#ffd93d}
+  .hintbar{text-align:center;color:#cfe8d8;font-size:12.5px;margin-top:12px;line-height:1.8}
+  .overlay{position:fixed;inset:0;background:rgba(6,30,23,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:18px}
+  .overlay.show{display:flex}
+  .panel{background:#fffdf5;color:#33302a;border-radius:24px;padding:28px 24px;text-align:center;max-width:400px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .panel .big{font-size:56px}
+  .panel h2{font-size:26px;margin:6px 0}
+  .panel p{color:#6b6455;line-height:1.8;font-size:15px}
+  .panel .final{display:flex;gap:12px;margin:16px 0}
+  .panel .final div{flex:1;background:#f3ecd9;border-radius:14px;padding:10px}
+  .panel .final b{font-size:30px;display:block;color:#14503f}
+  .panel button{width:100%;border:none;border-radius:16px;padding:16px;font-size:18px;font-weight:900;background:linear-gradient(180deg,#ffd93d,#f5a623);color:#5a3a00;cursor:pointer;box-shadow:0 5px 0 #b97a0e;font-family:inherit}
+  .toast{position:fixed;left:50%;top:16%;transform:translateX(-50%) scale(.8);background:rgba(0,0,0,.72);color:#ffd93d;font-size:24px;font-weight:900;padding:14px 26px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:30;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+  .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:25;pointer-events:none;border-radius:2px}
+  @media (max-width:420px){.die{width:54px;height:54px;padding:8px}.die .pip{width:10px;height:10px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="icon-btn" id="soundBtn" title="音效开关">🔊</button>
+  </div>
+  <h1>🎲 快艇骰子大作战</h1>
+  <p class="subtitle">五颗骰子掷三次，点骰子锁定想留的，<br>把点数组进 13 个格子，总分高者胜！</p>
+
+  <div class="scorebar">
+    <div class="score-card" id="cardYou">
+      <div class="who">🧑 你</div>
+      <div class="pts" id="scoreYou">0</div>
+      <div class="sub" id="subYou">上半区 0 / 63</div>
+    </div>
+    <div class="score-card" id="cardAi">
+      <div class="who">🐼 小熊猫</div>
+      <div class="pts" id="scoreAi">0</div>
+      <div class="sub" id="subAi">上半区 0 / 63</div>
+    </div>
+  </div>
+
+  <div class="tray"><div class="felt">
+    <div class="dice-row" id="diceRow"></div>
+    <div class="status" id="status">第 1 / 13 回合 · 点「掷骰子」开始！</div>
+    <div class="rolls-left" id="rollsLeft"></div>
+    <div class="controls">
+      <button class="btn btn-roll" id="rollBtn">🎲 掷骰子</button>
+      <button class="btn btn-side" id="hintBtn">💡 提示</button>
+      <button class="btn btn-side" id="restartBtn">↻ 重开</button>
+    </div>
+  </div></div>
+
+  <div class="sheet" id="sheet"></div>
+  <p class="hintbar">操作：点骰子锁定/解锁（键盘 1–5）· 空格或 R 掷骰子 · 点计分表空格填分<br>
+  上半区（一点到六点）满 63 分奖励 +35 · 五颗相同 = 快艇 50 分！<br>
+  <span id="record"></span></p>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <div class="big" id="endEmoji">🏆</div>
+    <h2 id="endTitle">你赢啦！</h2>
+    <p id="endText"></p>
+    <div class="final">
+      <div>🧑 你<b id="finalYou">0</b></div>
+      <div>🐼 小熊猫<b id="finalAi">0</b></div>
+    </div>
+    <button id="againBtn">🎲 再来一局</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+var CATS = [
+  {id:"ones",   name:"一点",     desc:"所有 1 的和", upper:1},
+  {id:"twos",   name:"二点",     desc:"所有 2 的和", upper:2},
+  {id:"threes", name:"三点",     desc:"所有 3 的和", upper:3},
+  {id:"fours",  name:"四点",     desc:"所有 4 的和", upper:4},
+  {id:"fives",  name:"五点",     desc:"所有 5 的和", upper:5},
+  {id:"sixes",  name:"六点",     desc:"所有 6 的和", upper:6},
+  {id:"three",  name:"三条",     desc:"3 颗相同 → 全部点数和"},
+  {id:"four",   name:"四条",     desc:"4 颗相同 → 全部点数和"},
+  {id:"full",   name:"葫芦",     desc:"3+2 → 25 分"},
+  {id:"small",  name:"小顺",     desc:"4 连 → 30 分"},
+  {id:"large",  name:"大顺",     desc:"5 连 → 40 分"},
+  {id:"yacht",  name:"🚤 快艇",  desc:"5 颗相同 → 50 分"},
+  {id:"chance", name:"机会",     desc:"任意 → 全部点数和"}
+];
+var PIP_MAP = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+
+var dice = [1,2,3,4,5], held = [false,false,false,false,false];
+var rollsUsed = 0, round = 1, phase = "ready"; // ready|rolled|ai|over
+var sheetYou = {}, sheetAi = {}, bonusYou = 0, bonusAi = 0;
+var soundOn = true, audioCtx = null, hintUsed = false;
+
+function $(id){ return document.getElementById(id); }
+function counts(d){ var c=[0,0,0,0,0,0,0]; d.forEach(function(v){c[v]++;}); return c; }
+function sum(d){ return d.reduce(function(a,b){return a+b;},0); }
+function isYacht(d){ var c=counts(d); return c.indexOf(5)>=0; }
+
+function scoreCat(id, d, sheet){
+  var c = counts(d), s = sum(d), i;
+  var joker = isYacht(d) && sheet && sheet.yacht === 50;
+  for(i=0;i<CATS.length;i++){ if(CATS[i].upper && CATS[i].id===id) return c[CATS[i].upper]*CATS[i].upper; }
+  switch(id){
+    case "three": return c.some(function(n){return n>=3;}) ? s : 0;
+    case "four":  return c.some(function(n){return n>=4;}) ? s : 0;
+    case "full":  return (joker || (c.indexOf(3)>=0 && c.indexOf(2)>=0)) ? 25 : 0;
+    case "small": {
+      if(joker) return 30;
+      var has=function(a){return a.every(function(v){return c[v]>0;});};
+      return (has([1,2,3,4])||has([2,3,4,5])||has([3,4,5,6])) ? 30 : 0;
+    }
+    case "large": {
+      if(joker) return 40;
+      var sorted=d.slice().sort().join("");
+      return (sorted==="12345"||sorted==="23456") ? 40 : 0;
+    }
+    case "yacht": return isYacht(d) ? 50 : 0;
+    case "chance": return s;
+  }
+  return 0;
+}
+function upperSum(sheet){ var t=0; CATS.forEach(function(cat){ if(cat.upper && sheet[cat.id]!=null) t+=sheet[cat.id]; }); return t; }
+function totalScore(sheet, extra){
+  var t = extra||0;
+  CATS.forEach(function(cat){ if(sheet[cat.id]!=null) t+=sheet[cat.id]; });
+  if(upperSum(sheet)>=63) t+=35;
+  return t;
+}
+function filledCount(sheet){ return CATS.filter(function(c){return sheet[c.id]!=null;}).length; }
+
+/* ---------- sound ---------- */
+function beep(freq, dur, type, vol, delay){
+  if(!soundOn) return;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    var t = audioCtx.currentTime + (delay||0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol||0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+function sndRoll(){ for(var i=0;i<5;i++) beep(180+Math.random()*260, .07, "square", .05, i*.06); }
+function sndHold(){ beep(660,.08,"sine",.1); }
+function sndScore(good){ beep(good?784:392,.14,"sine",.12); beep(good?1046:330,.2,"sine",.12,.12); }
+function sndYacht(){ [523,659,784,1046,1318].forEach(function(f,i){ beep(f,.22,"triangle",.14,i*.11); }); }
+
+/* ---------- render ---------- */
+function renderDice(rolling){
+  var row = $("diceRow"); row.innerHTML = "";
+  dice.forEach(function(v,i){
+    var el = document.createElement("div");
+    el.className = "die" + (held[i]?" held":"") + (phase==="ready"?" empty":"") + (rolling && !held[i] ? " rolling":"");
+    for(var p=0;p<9;p++){
+      var pip = document.createElement("div");
+      pip.className = "pip" + (PIP_MAP[v].indexOf(p)>=0 ? " on" : "") + (v===1 && p===4 ? " red":"");
+      el.appendChild(pip);
+    }
+    el.title = "骰子 " + v + " 点";
+    el.addEventListener("click", function(){ toggleHold(i); });
+    row.appendChild(el);
+  });
+}
+function renderSheet(){
+  var html = '<div class="sheet-head"><span>计分表</span><span>🧑 你</span><span>🐼 熊猫</span></div>';
+  var canPick = (phase==="rolled");
+  var bestId = null, bestVal = -1;
+  if(canPick && hintUsed){
+    CATS.forEach(function(cat){
+      if(sheetYou[cat.id]==null){
+        var v = scoreCat(cat.id, dice, sheetYou);
+        if(v>bestVal){ bestVal=v; bestId=cat.id; }
+      }
+    });
+  }
+  CATS.forEach(function(cat, idx){
+    if(idx===6){
+      html += '<div class="cat-row bonus-row"><div><span class="name">上半区奖励</span> <span class="desc">满 63 → +35</span></div>'
+        + '<div class="cell">'+(upperSum(sheetYou)>=63?"+35":upperSum(sheetYou)+"/63")+'</div>'
+        + '<div class="cell">'+(upperSum(sheetAi)>=63?"+35":upperSum(sheetAi)+"/63")+'</div></div>';
+    }
+    var you = sheetYou[cat.id], ai = sheetAi[cat.id];
+    var pickable = canPick && you==null;
+    html += '<div class="cat-row'+(pickable?" pickable":"")+(cat.id===bestId?" best":"")+'" data-cat="'+cat.id+'">'
+      + '<div><span class="name">'+cat.name+'</span> <span class="desc">'+cat.desc+'</span></div>'
+      + '<div class="cell '+(you!=null?"filled":(pickable?"preview":""))+'">'+(you!=null?you:(pickable?scoreCat(cat.id,dice,sheetYou):"·"))+'</div>'
+      + '<div class="cell '+(ai!=null?"ai-filled":"")+'">'+(ai!=null?ai:"·")+'</div></div>';
+  });
+  html += '<div class="cat-row total-row"><div>总分</div><div class="cell">'+totalScore(sheetYou,bonusYou)+'</div><div class="cell">'+totalScore(sheetAi,bonusAi)+'</div></div>';
+  $("sheet").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll(".cat-row.pickable"), function(row){
+    row.addEventListener("click", function(){ pickCategory(row.getAttribute("data-cat")); });
+  });
+  $("scoreYou").textContent = totalScore(sheetYou, bonusYou);
+  $("scoreAi").textContent = totalScore(sheetAi, bonusAi);
+  $("subYou").textContent = "上半区 " + upperSum(sheetYou) + " / 63" + (bonusYou?" · 快艇奖励 +"+bonusYou:"");
+  $("subAi").textContent = "上半区 " + upperSum(sheetAi) + " / 63" + (bonusAi?" · 快艇奖励 +"+bonusAi:"");
+  $("cardYou").className = "score-card" + (phase!=="ai" && phase!=="over" ? " active":"");
+  $("cardAi").className = "score-card" + (phase==="ai" ? " active":"");
+}
+function setStatus(msg){ $("status").textContent = msg; }
+function renderControls(){
+  var btn = $("rollBtn");
+  if(phase==="ready"){ btn.disabled=false; btn.textContent="🎲 掷骰子（第 "+round+" 回合）"; }
+  else if(phase==="rolled"){ btn.disabled = rollsUsed>=3; btn.textContent = rollsUsed>=3 ? "选一个格子填分 👇" : "🎲 再掷一次"; }
+  else if(phase==="ai"){ btn.disabled=true; btn.textContent="🐼 小熊猫回合…"; }
+  else { btn.disabled=true; btn.textContent="🏁 本局结束"; }
+  $("hintBtn").disabled = !(phase==="rolled" && !hintUsed);
+  $("rollsLeft").textContent = phase==="rolled"
+    ? "本回合已掷 " + rollsUsed + " / 3 次" + (rollsUsed<3 ? " · 点骰子锁定，再掷没锁的" : " · 点下方空格填分")
+    : "";
+}
+function renderAll(rolling){ renderDice(rolling); renderSheet(); renderControls(); }
+
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.className = "toast show";
+  setTimeout(function(){ t.className = "toast"; }, 1600);
+}
+function confetti(){
+  var colors = ["#ffd93d","#ff6b6b","#4ecdc4","#a78bfa","#6bcb77","#ff9f45"];
+  for(var i=0;i<70;i++){
+    var el = document.createElement("div");
+    el.className = "confetti";
+    el.style.left = Math.random()*100 + "vw";
+    el.style.background = colors[i%colors.length];
+    document.body.appendChild(el);
+    (function(el){
+      var x = 0, y = -20, vx = (Math.random()-.5)*3, vy = 2+Math.random()*3, rot = Math.random()*360;
+      var iv = setInterval(function(){
+        y += vy; x += vx; rot += 9;
+        el.style.transform = "translate("+x+"px,"+y+"px) rotate("+rot+"deg)";
+        if(y > window.innerHeight+40){ clearInterval(iv); el.remove(); }
+      }, 16);
+    })(el);
+  }
+}
+
+/* ---------- game flow ---------- */
+function rollDiceOnce(){
+  for(var i=0;i<5;i++) if(!held[i]) dice[i] = 1 + Math.floor(Math.random()*6);
+}
+function toggleHold(i){
+  if(phase!=="rolled" || rollsUsed>=3) return;
+  held[i] = !held[i];
+  sndHold();
+  renderDice(false);
+}
+function doRoll(){
+  if(phase==="ready"){
+    held = [false,false,false,false,false];
+    rollsUsed = 0; hintUsed = false; phase = "rolled";
+  }
+  if(phase!=="rolled" || rollsUsed>=3) return;
+  rollsUsed++;
+  sndRoll();
+  var spins = 0;
+  var iv = setInterval(function(){
+    for(var i=0;i<5;i++) if(!held[i]) dice[i] = 1 + Math.floor(Math.random()*6);
+    renderDice(true);
+    if(++spins>=6){ clearInterval(iv); renderAll(false); afterRoll(); }
+  }, 70);
+  $("rollBtn").disabled = true;
+}
+function afterRoll(){
+  if(isYacht(dice)){
+    toast("🚤 快艇！五颗相同！"); sndYacht(); confetti();
+    setStatus("🚤 快艇！！！快选「快艇」格拿 50 分！");
+  } else if(rollsUsed>=3){
+    setStatus("三次掷完，点下方空格填分 👇");
+  } else {
+    setStatus("点骰子锁定想留的，再掷一次；或直接填分");
+  }
+  renderControls();
+}
+function pickCategory(id){
+  if(phase!=="rolled" || sheetYou[id]!=null) return;
+  var v = scoreCat(id, dice, sheetYou);
+  if(isYacht(dice) && sheetYou.yacht===50 && id!=="yacht"){
+    bonusYou += 100; toast("🚤 第二个快艇！奖励 +100");
+  }
+  sheetYou[id] = v;
+  sndScore(v>=25);
+  var catName = CATS.filter(function(c){return c.id===id;})[0].name;
+  setStatus("你把「"+catName+"」填了 " + v + " 分，轮到小熊猫 🐼");
+  phase = "ai";
+  renderAll(false);
+  setTimeout(aiTurn, 750);
+}
+
+/* AI: keep the most frequent face (or chase a straight), then greedy-pick
+   the open category with the best score, slight preference for upper bonus. */
+function aiKeep(d){
+  var c = counts(d), bestFace = 1, bestN = 0, i;
+  for(i=1;i<=6;i++) if(c[i]>bestN){ bestN=c[i]; bestFace=i; }
+  if(bestN>=3) return d.map(function(v){ return v===bestFace; });
+  var uniq = [1,2,3,4,5,6].filter(function(v){ return c[v]>0; });
+  var runs = [[1,2,3,4],[2,3,4,5],[3,4,5,6],[1,2,3,4,5],[2,3,4,5,6]];
+  var bestRun = null;
+  runs.forEach(function(r){
+    var have = r.filter(function(v){ return c[v]>0; }).length;
+    if(have>=4 && (!bestRun || have>bestRun.have)) bestRun = {r:r, have:have};
+  });
+  if(bestRun){
+    var used = {};
+    return d.map(function(v){
+      if(bestRun.r.indexOf(v)>=0 && !used[v]){ used[v]=true; return true; }
+      return false;
+    });
+  }
+  return d.map(function(v){ return v===bestFace; });
+}
+function aiPick(d, sheet){
+  var bestId = null, bestVal = -1e9;
+  CATS.forEach(function(cat){
+    if(sheet[cat.id]!=null) return;
+    var v = scoreCat(cat.id, d, sheet);
+    var val = v;
+    if(cat.upper){
+      var need = 63 - upperSum(sheet);
+      if(need>0 && v >= cat.upper*3) val += 6;      // on pace for +35
+      if(v === 0) val -= 4;                          // avoid zeroing upper early
+    }
+    if(cat.id==="yacht" && v===0) val -= 12;         // save the yacht box
+    if(cat.id==="chance") val -= 3;                  // save chance for later
+    if(val > bestVal){ bestVal = val; bestId = cat.id; }
+  });
+  return bestId;
+}
+function aiTurn(){
+  if(phase!=="ai") return;
+  held = [false,false,false,false,false];
+  var rolls = 0;
+  function step(){
+    rolls++;
+    sndRoll();
+    var spins = 0;
+    var iv = setInterval(function(){
+      for(var i=0;i<5;i++) if(!held[i]) dice[i] = 1 + Math.floor(Math.random()*6);
+      renderDice(true);
+      if(++spins>=5){
+        clearInterval(iv);
+        renderDice(false);
+        if(rolls<3 && !isYacht(dice)){
+          held = aiKeep(dice);
+          renderDice(false);
+          setStatus("🐼 小熊猫锁定了 " + held.filter(Boolean).length + " 颗，再掷…");
+          setTimeout(step, 650);
+        } else {
+          finishAi();
+        }
+      }
+    }, 70);
+  }
+  setStatus("🐼 小熊猫掷骰子…");
+  step();
+}
+function finishAi(){
+  var id = aiPick(dice, sheetAi);
+  var v = scoreCat(id, dice, sheetAi);
+  if(isYacht(dice) && sheetAi.yacht===50 && id!=="yacht") bonusAi += 100;
+  sheetAi[id] = v;
+  var catName = CATS.filter(function(c){return c.id===id;})[0].name;
+  sndScore(v>=25);
+  if(isYacht(dice)){ toast("🐼 小熊猫掷出快艇！"); sndYacht(); }
+  held = [false,false,false,false,false];
+  if(filledCount(sheetYou) >= 13){ endGame(); return; }
+  round++;
+  phase = "ready";
+  setStatus("🐼 小熊猫「"+catName+"」+" + v + " 分 · 第 " + round + " / 13 回合，轮到你！");
+  renderAll(false);
+}
+function endGame(){
+  phase = "over";
+  var you = totalScore(sheetYou, bonusYou), ai = totalScore(sheetAi, bonusAi);
+  var wins = parseInt(localStorage.getItem("yachtDiceWins")||"0",10);
+  var best = parseInt(localStorage.getItem("yachtDiceBest")||"0",10);
+  if(you>ai){ wins++; localStorage.setItem("yachtDiceWins", String(wins)); }
+  if(you>best){ best=you; localStorage.setItem("yachtDiceBest", String(best)); }
+  $("endEmoji").textContent = you>ai ? "🏆" : (you===ai ? "🤝" : "🐼");
+  $("endTitle").textContent = you>ai ? "你赢啦！" : (you===ai ? "打成平手！" : "小熊猫赢了");
+  $("endText").textContent = you>=300 ? "300 分以上，骰子之神！🎲✨"
+    : you>=250 ? "打得漂亮，快艇船长！"
+    : you>=200 ? "不错的成绩，再来一局冲 250？"
+    : "运气也是实力的一部分，再来一局！";
+  $("finalYou").textContent = you;
+  $("finalAi").textContent = ai;
+  setStatus("🏁 本局结束：" + you + " : " + ai);
+  renderAll(false);
+  updateRecord();
+  setTimeout(function(){ $("overlay").className = "overlay show"; if(you>ai) confetti(); }, 600);
+}
+function updateRecord(){
+  var wins = localStorage.getItem("yachtDiceWins")||"0";
+  var best = localStorage.getItem("yachtDiceBest")||"0";
+  $("record").textContent = "🏆 本机纪录：赢过小熊猫 " + wins + " 次 · 个人最高 " + best + " 分";
+}
+function newGame(){
+  dice = [1,2,3,4,5]; held = [false,false,false,false,false];
+  rollsUsed = 0; round = 1; phase = "ready"; hintUsed = false;
+  sheetYou = {}; sheetAi = {}; bonusYou = 0; bonusAi = 0;
+  $("overlay").className = "overlay";
+  setStatus("第 1 / 13 回合 · 点「掷骰子」开始！");
+  renderAll(false);
+}
+
+$("rollBtn").addEventListener("click", doRoll);
+$("hintBtn").addEventListener("click", function(){
+  if(phase!=="rolled" || hintUsed) return;
+  hintUsed = true; sndHold(); renderAll(false);
+  setStatus("⭐ 已标出当前得分最高的格子");
+});
+$("restartBtn").addEventListener("click", newGame);
+$("againBtn").addEventListener("click", newGame);
+$("soundBtn").addEventListener("click", function(){
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+});
+document.addEventListener("keydown", function(e){
+  if(e.key>="1" && e.key<="5") toggleHold(parseInt(e.key,10)-1);
+  else if(e.key===" " || e.key==="r" || e.key==="R"){ e.preventDefault(); doRoll(); }
+  else if(e.key==="h" || e.key==="H") $("hintBtn").click();
+});
+
+updateRecord();
+renderAll(false);
+</script>
+</body>
+</html>
