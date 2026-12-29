@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>企鹅冰面大冒险</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;color:#12314d;
+    background:linear-gradient(180deg,#071a33 0%,#0d3358 34%,#bfe6f7 34.2%,#e8f7ff 100%);overflow-x:hidden}
+  .stars{position:fixed;inset:0 0 66% 0;pointer-events:none;opacity:.9}
+  .wrap{max-width:480px;margin:0 auto;padding:10px 12px 26px;position:relative}
+  .topbar{display:flex;align-items:center;justify-content:space-between;color:#eaf7ff}
+  .back{color:#cfeeff;text-decoration:none;font-weight:700;font-size:15px;background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.35);padding:7px 13px;border-radius:999px}
+  .sound{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;
+    width:40px;height:40px;border-radius:50%;font-size:18px;cursor:pointer}
+  h1{text-align:center;color:#fff;font-size:31px;letter-spacing:2px;margin:8px 0 2px;text-shadow:0 3px 14px rgba(0,0,0,.45)}
+  .sub{text-align:center;color:#cfeeff;font-size:13.5px;line-height:1.6;margin-bottom:10px}
+  .hud{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:9px}
+  .chip{background:rgba(255,255,255,.92);border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:800;
+    box-shadow:0 3px 10px rgba(18,49,77,.18)}
+  .chip b{color:#e8590c}
+  .boardBox{position:relative;width:min(94vw,420px);margin:0 auto}
+  canvas{display:block;width:100%;border-radius:20px;box-shadow:0 16px 38px rgba(7,26,51,.35);
+    border:4px solid rgba(255,255,255,.85);touch-action:none;background:#dff3fd}
+  .msg{text-align:center;min-height:24px;font-weight:800;font-size:15px;color:#0b4a73;margin:9px 0 2px}
+  .controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:4px}
+  .dpad{display:grid;grid-template-columns:58px 58px 58px;grid-template-rows:52px 52px 52px;gap:5px}
+  .dbtn{border:none;border-radius:16px;background:linear-gradient(180deg,#ffffff,#d9eefb);color:#0b4a73;
+    font-size:24px;font-weight:900;box-shadow:0 4px 0 #9fc9e4,0 8px 16px rgba(18,49,77,.2);cursor:pointer}
+  .dbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #9fc9e4}
+  .dbtn.up{grid-column:2}.dbtn.left{grid-column:1;grid-row:2}.dbtn.right{grid-column:3;grid-row:2}.dbtn.down{grid-column:2;grid-row:3}
+  .dbtn.hintFlash{background:linear-gradient(180deg,#ffe08a,#ffb84d);color:#7a3b00}
+  .side{display:flex;flex-direction:column;gap:9px}
+  .abtn{border:none;border-radius:999px;padding:13px 20px;font-size:15.5px;font-weight:900;cursor:pointer;color:#fff;
+    box-shadow:0 4px 0 rgba(0,0,0,.18),0 8px 16px rgba(18,49,77,.22)}
+  .abtn:active{transform:translateY(3px)}
+  .abtn.undo{background:linear-gradient(180deg,#4dabf7,#1971c2)}
+  .abtn.hint{background:linear-gradient(180deg,#ffa94d,#e8590c)}
+  .abtn.restart{background:linear-gradient(180deg,#69db7c,#2b8a3e)}
+  .levels{display:flex;gap:7px;justify-content:center;margin-top:15px;flex-wrap:wrap}
+  .lv{width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.75);
+    font-weight:900;font-size:15px;color:#0b4a73;cursor:pointer;box-shadow:0 3px 8px rgba(18,49,77,.18)}
+  .lv.cur{background:#ff922b;color:#fff}
+  .lv.lock{opacity:.38;cursor:default}
+  .lv .st{display:block;font-size:8px;line-height:1;color:#f08c00}
+  .lv.cur .st{color:#fff3bf}
+  .help{text-align:center;color:#38607f;font-size:12.5px;line-height:1.8;margin-top:13px}
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(7,26,51,.45);border-radius:20px;z-index:5}
+  .overlay.show{display:flex}
+  .panel{background:#fff;border-radius:22px;padding:24px 26px;text-align:center;width:82%;
+    box-shadow:0 20px 50px rgba(0,0,0,.4);animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .panel .big{font-size:52px}
+  .panel h2{font-size:24px;margin:4px 0}
+  .panel .starsRow{font-size:34px;letter-spacing:6px;color:#fab005}
+  .panel p{color:#5b7a94;font-size:14px;line-height:1.9}
+  .panel button{border:none;border-radius:999px;padding:13px 30px;font-size:17px;font-weight:900;color:#fff;
+    background:linear-gradient(180deg,#ffa94d,#e8590c);cursor:pointer;margin-top:12px;box-shadow:0 4px 0 #b34a08}
+</style>
+</head>
+<body>
+<canvas class="stars" id="stars"></canvas>
+<div class="wrap">
+  <div class="topbar">
+    <a class="back" href="../">← 回主页</a>
+    <button class="sound" id="soundBtn" aria-label="音效开关">🔊</button>
+  </div>
+  <h1>🐧 企鹅冰面大冒险</h1>
+  <div class="sub">冰面太滑啦：一滑就停不下来，直到撞上冰块或边缘！<br>收集全部小鱼，再滑进冰屋过关。</div>
+  <div class="hud">
+    <span class="chip">第 <b id="hudLevel">1</b> 关</span>
+    <span class="chip">🐟 <b id="hudFish">0/2</b></span>
+    <span class="chip">步数 <b id="hudMoves">0</b> / 标准 <b id="hudPar">6</b></span>
+    <span class="chip">得分 <b id="hudScore">0</b></span>
+  </div>
+  <div class="boardBox">
+    <canvas id="game" width="420" height="540"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <div class="big">🏠</div>
+        <h2 id="winTitle">到家啦！</h2>
+        <div class="starsRow" id="winStars">★★★</div>
+        <p id="winText"></p>
+        <button id="nextBtn">下一关 →</button>
+      </div>
+    </div>
+  </div>
+  <div class="msg" id="msg">在冰面上滑动，或点方向键出发！</div>
+  <div class="controls">
+    <div class="dpad">
+      <button class="dbtn up" data-dir="0,-1" aria-label="向上滑">↑</button>
+      <button class="dbtn left" data-dir="-1,0" aria-label="向左滑">←</button>
+      <button class="dbtn right" data-dir="1,0" aria-label="向右滑">→</button>
+      <button class="dbtn down" data-dir="0,1" aria-label="向下滑">↓</button>
+    </div>
+    <div class="side">
+      <button class="abtn undo" id="undoBtn">↩ 悔一步</button>
+      <button class="abtn hint" id="hintBtn">💡 提示 −30</button>
+      <button class="abtn restart" id="restartBtn">↻ 重开本关</button>
+    </div>
+  </div>
+  <div class="levels" id="levels"></div>
+  <div class="help">操作：手指在冰面上滑动 / 点大方向键 / 键盘方向键或 WASD<br>
+  每条小鱼 +100 分，步数越接近标准步数奖励越高；提示会指出最优下一步（扣 30 分）。<br>
+  共 8 关，每关都经过最优解验算；通关解锁下一关，星级会保存。</div>
+</div>
+<script>
+'use strict';
+var W=7,H=9;
+// 每关 par 为 BFS 最优步数（已验算有解）
+var LEVELS=[
+ {par:6,map:[".#.....","...#..#",".F.....",".#.....","....S..","......F","..##...",".......",".G#..#."]},
+ {par:6,map:["...#F..","..F.S.#","....#..",".#F....","#....#.",".......",".....#.",".......","..G...."]},
+ {par:8,map:["...#.#.","#F....S",".......","#....#.","#.#....","..#.FG.","...F..#","..#....","#......"]},
+ {par:9,map:[".......","F......","....#.F","F......","..G.#..","#.#..#.","...#...","....S#.",".....#."]},
+ {par:11,map:[".S....F",".F..F##","#......","..#....","..#.#..","##.G...","......#",".......","..F##.."]},
+ {par:12,map:["F......",".#....#","..#F#..",".......","......#","#F..#..","#.....#","..#...F",".G....S"]},
+ {par:11,map:["..##...",".......","#F....#","..#F.#.","......#",".....F.","#...#SF",".......","..G.#.."]},
+ {par:15,map:[".......",".......",".#...S.","...F.F.","#..#...","..F.F##","G...#F.",".##....","......."]}
+];
+var DIRS=[[0,-1],[0,1],[-1,0],[1,0]];
+var canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+var levelIdx=0,grid=[],startPos=null,goalPos=null,fishList=[];
+var pos={x:0,y:0},mask=0,moves=0,score=0,animating=false,won=false;
+var undoStack=[],particles=[],floaters=[],trail=[];
+var px=0,py=0,faceDir=1,slideTilt=0,blinkT=0;
+var unlocked=1,starsSave={},soundOn=true;
+try{
+  unlocked=Math.max(1,parseInt(localStorage.getItem('penguinIceUnlocked')||'1',10)||1);
+  starsSave=JSON.parse(localStorage.getItem('penguinIceStars')||'{}')||{};
+}catch(e){}
+var audioCtx=null;
+function beep(freq,dur,type,vol,when){
+  if(!soundOn)return;
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    var t=audioCtx.currentTime+(when||0),o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function sndSlide(){beep(300,0.18,'sine',0.05);beep(520,0.22,'sine',0.04,0.05);}
+function sndFish(){beep(880,0.12,'triangle',0.14);beep(1320,0.16,'triangle',0.12,0.07);}
+function sndBump(){beep(140,0.12,'square',0.06);}
+function sndWin(){[523,659,784,1047].forEach(function(f,i){beep(f,0.25,'triangle',0.14,i*0.13);});}
+
+function loadLevel(i){
+  levelIdx=i;var L=LEVELS[i];grid=[];fishList=[];
+  for(var y=0;y<H;y++){grid.push(L.map[y].split(''));
+    for(var x=0;x<W;x++){var c=L.map[y][x];
+      if(c==='S')startPos={x:x,y:y};
+      if(c==='G')goalPos={x:x,y:y};
+      if(c==='F')fishList.push({x:x,y:y});
+    }}
+  pos={x:startPos.x,y:startPos.y};px=pos.x;py=pos.y;
+  mask=0;moves=0;score=0;won=false;animating=false;undoStack=[];particles=[];floaters=[];trail=[];
+  document.getElementById('overlay').classList.remove('show');
+  setMsg('第 '+(i+1)+' 关：收集 '+fishList.length+' 条小鱼，再滑进冰屋！');
+  updateHud();renderLevels();
+}
+function setMsg(t){document.getElementById('msg').textContent=t;}
+function fishGot(){var n=0;for(var i=0;i<fishList.length;i++)if(mask>>i&1)n++;return n;}
+function updateHud(){
+  document.getElementById('hudLevel').textContent=levelIdx+1;
+  document.getElementById('hudFish').textContent=fishGot()+'/'+fishList.length;
+  document.getElementById('hudMoves').textContent=moves;
+  document.getElementById('hudPar').textContent=LEVELS[levelIdx].par;
+  document.getElementById('hudScore').textContent=score;
+}
+function renderLevels(){
+  var box=document.getElementById('levels');box.innerHTML='';
+  LEVELS.forEach(function(L,i){
+    var b=document.createElement('button');
+    b.className='lv'+(i===levelIdx?' cur':'')+(i>=unlocked?' lock':'');
+    var st=starsSave[i]||0;
+    b.innerHTML=(i>=unlocked?'🔒':(i+1))+(st?'<span class="st">'+'★'.repeat(st)+'</span>':'');
+    b.onclick=function(){if(i<unlocked&&!animating)loadLevel(i);};
+    box.appendChild(b);
+  });
+}
+function isWall(x,y){return x<0||y<0||x>=W||y>=H||grid[y][x]==='#';}
+function fishIndexAt(x,y){for(var i=0;i<fishList.length;i++)if(fishList[i].x===x&&fishList[i].y===y)return i;return -1;}
+
+// 纯逻辑滑动：返回路径与结果（供游戏与提示 BFS 共用）
+function slideResult(sx,sy,smask,dx,dy){
+  var cx=sx,cy=sy,m=smask,path=[],win=false;
+  var full=(1<<fishList.length)-1;
+  while(!isWall(cx+dx,cy+dy)){
+    cx+=dx;cy+=dy;path.push({x:cx,y:cy});
+    var fi=fishIndexAt(cx,cy);if(fi>=0)m|=1<<fi;
+    if(cx===goalPos.x&&cy===goalPos.y&&m===full){win=true;break;}
+  }
+  return {path:path,x:cx,y:cy,mask:m,win:win};
+}
+function hintDir(){
+  var full=(1<<fishList.length)-1;
+  var seen={},q=[{x:pos.x,y:pos.y,mask:mask,first:null}];
+  seen[pos.x+','+pos.y+','+mask]=1;
+  while(q.length){
+    var cur=q.shift();
+    for(var d=0;d<4;d++){
+      var r=slideResult(cur.x,cur.y,cur.mask,DIRS[d][0],DIRS[d][1]);
+      if(!r.path.length)continue;
+      var first=cur.first||DIRS[d];
+      if(r.win)return first;
+      var k=r.x+','+r.y+','+r.mask;
+      if(!seen[k]){seen[k]=1;q.push({x:r.x,y:r.y,mask:r.mask,first:first});}
+    }
+  }
+  return null;
+}
+
+function trySlide(dx,dy){
+  if(animating||won)return;
+  var r=slideResult(pos.x,pos.y,mask,dx,dy);
+  if(!r.path.length){sndBump();setMsg('这边被冰块挡住啦，换个方向试试！');shake=6;return;}
+  undoStack.push({x:pos.x,y:pos.y,mask:mask,moves:moves,score:score});
+  moves++;animating=true;faceDir=dx!==0?dx:faceDir;slideTilt=dx*0.35+(dy!==0?0.12:0);
+  sndSlide();updateHud();
+  var step=0;
+  var timer=setInterval(function(){
+    var cell=r.path[step];
+    trail.push({x:px,y:py,a:0.5});
+    px=cell.x;py=cell.y;
+    spawnSnow(cell.x,cell.y);
+    var fi=fishIndexAt(cell.x,cell.y);
+    if(fi>=0&&!(mask>>fi&1)){
+      mask|=1<<fi;score+=100;sndFish();
+      floaters.push({x:cell.x,y:cell.y-0.4,text:'+100 🐟',a:1});
+      if(fishGot()===fishList.length)setMsg('小鱼集齐啦，快滑进冰屋！🏠');
+      else setMsg('抓到一条小鱼！还差 '+(fishList.length-fishGot())+' 条');
+      updateHud();
+    }
+    step++;
+    if(step>=r.path.length){
+      clearInterval(timer);
+      pos={x:r.x,y:r.y};mask=r.mask;animating=false;slideTilt=0;
+      if(r.win)winLevel();
+      else if(pos.x===goalPos.x&&pos.y===goalPos.y)setMsg('冰屋在这儿，但小鱼还没集齐哦！');
+      updateHud();
+    }
+  },85);
+}
+function winLevel(){
+  won=true;
+  var par=LEVELS[levelIdx].par;
+  var bonus=500+Math.max(0,(par+6-moves))*50;
+  score+=bonus;
+  var st=moves<=par?3:(moves<=par+3?2:1);
+  if(!starsSave[levelIdx]||starsSave[levelIdx]<st)starsSave[levelIdx]=st;
+  if(levelIdx+2>unlocked)unlocked=Math.min(LEVELS.length,levelIdx+2);
+  try{
+    localStorage.setItem('penguinIceUnlocked',String(unlocked));
+    localStorage.setItem('penguinIceStars',JSON.stringify(starsSave));
+  }catch(e){}
+  sndWin();confetti();
+  document.getElementById('winTitle').textContent=levelIdx===LEVELS.length-1?'全部通关，你是冰面之王！':'到家啦！';
+  document.getElementById('winStars').textContent='★'.repeat(st)+'☆'.repeat(3-st);
+  document.getElementById('winText').innerHTML='用了 '+moves+' 步（标准 '+par+' 步）<br>到家奖励 +'+bonus+' 分 · 本关得分 '+score;
+  document.getElementById('nextBtn').textContent=levelIdx===LEVELS.length-1?'再玩一遍 ↻':'下一关 →';
+  document.getElementById('overlay').classList.add('show');
+  updateHud();renderLevels();
+}
+function spawnSnow(cx,cy){
+  for(var i=0;i<5;i++)particles.push({x:cx+0.5+(Math.random()-0.5)*0.5,y:cy+0.85,
+    vx:(Math.random()-0.5)*0.06,vy:-Math.random()*0.05-0.01,r:Math.random()*3+1.5,a:0.9,col:'#ffffff'});
+}
+function confetti(){
+  var cols=['#ff922b','#4dabf7','#69db7c','#ffd43b','#f783ac'];
+  for(var i=0;i<70;i++)particles.push({x:goalPos.x+0.5,y:goalPos.y+0.4,
+    vx:(Math.random()-0.5)*0.22,vy:-Math.random()*0.2-0.05,r:Math.random()*4+2,a:1,
+    col:cols[i%cols.length],grav:0.008});
+}
+
+// ---------- 绘制 ----------
+var shake=0;
+function fitCanvas(){
+  var box=canvas.parentElement,w=Math.min(box.clientWidth,420);
+  var dpr=window.devicePixelRatio||1;
+  canvas.width=w*dpr;canvas.height=w*(H/W)*dpr;
+  canvas.style.height=(w*(H/W))+'px';
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function draw(now){
+  var cw=canvas.width/W,ch=canvas.height/H;
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);shake*=0.8;if(shake<0.4)shake=0;}
+  // 冰面
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+    var g=ctx.createLinearGradient(x*cw,y*ch,x*cw,(y+1)*ch);
+    if((x+y)%2===0){g.addColorStop(0,'#eaf7ff');g.addColorStop(1,'#cdeefb');}
+    else{g.addColorStop(0,'#dcf2fd');g.addColorStop(1,'#bde4f8');}
+    ctx.fillStyle=g;ctx.fillRect(x*cw,y*ch,cw+1,ch+1);
+  }
+  // 冰面裂纹与闪光（确定性伪随机）
+  ctx.strokeStyle='rgba(120,190,230,0.35)';ctx.lineWidth=Math.max(1,cw*0.02);
+  for(var i=0;i<26;i++){
+    var sx=((i*137)%W+((i*53)%10)/10)*cw,sy=((i*89)%H+((i*31)%10)/10)*ch;
+    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+cw*0.28,sy+ch*0.1);ctx.lineTo(sx+cw*0.42,sy-ch*0.06);ctx.stroke();
+  }
+  // 滑行轨迹
+  trail.forEach(function(t){ctx.fillStyle='rgba(255,255,255,'+t.a+')';
+    ctx.beginPath();ctx.ellipse((t.x+0.5)*cw,(t.y+0.82)*ch,cw*0.3,ch*0.1,0,0,Math.PI*2);ctx.fill();t.a-=0.03;});
+  trail=trail.filter(function(t){return t.a>0;});
+  // 冰屋
+  drawIgloo(goalPos.x*cw,goalPos.y*ch,cw,ch,now);
+  // 小鱼
+  fishList.forEach(function(f,idx){if(!(mask>>idx&1))drawFish(f.x*cw,f.y*ch,cw,ch,now+idx*400);});
+  // 冰块障碍
+  for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++)if(grid[yy][xx]==='#')drawIceBlock(xx*cw,yy*ch,cw,ch,xx*7+yy*13);
+  // 企鹅
+  drawPenguin((px+0.5)*cw,(py+0.52)*ch,cw,ch,now);
+  // 粒子与飘字
+  particles.forEach(function(p){
+    ctx.globalAlpha=Math.max(0,p.a);ctx.fillStyle=p.col;
+    ctx.beginPath();ctx.arc(p.x*cw,p.y*ch,p.r*(cw/60),0,Math.PI*2);ctx.fill();
+    p.x+=p.vx;p.y+=p.vy;if(p.grav)p.vy+=p.grav;p.a-=0.02;
+  });
+  ctx.globalAlpha=1;particles=particles.filter(function(p){return p.a>0;});
+  floaters.forEach(function(f){
+    ctx.globalAlpha=Math.max(0,f.a);ctx.fillStyle='#e8590c';
+    ctx.font='900 '+(cw*0.34)+'px sans-serif';ctx.textAlign='center';
+    ctx.fillText(f.text,(f.x+0.5)*cw,f.y*ch);f.y-=0.02;f.a-=0.025;
+  });
+  ctx.globalAlpha=1;floaters=floaters.filter(function(f){return f.a>0;});
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+function drawIceBlock(x,y,cw,ch,seed){
+  var m=cw*0.05;
+  ctx.save();
+  ctx.fillStyle='rgba(90,160,210,0.35)';
+  ctx.beginPath();ctx.ellipse(x+cw/2,y+ch*0.9,cw*0.42,ch*0.1,0,0,Math.PI*2);ctx.fill();
+  var g=ctx.createLinearGradient(x,y,x+cw,y+ch);
+  g.addColorStop(0,'#a5d8f5');g.addColorStop(0.55,'#6fb7e8');g.addColorStop(1,'#3d8bc4');
+  ctx.fillStyle=g;rr(x+m,y+m*1.4,cw-2*m,ch-2*m,cw*0.16);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=Math.max(1.5,cw*0.035);ctx.stroke();
+  // 切面
+  ctx.fillStyle='rgba(255,255,255,0.5)';
+  ctx.beginPath();ctx.moveTo(x+m*2,y+ch*0.55);ctx.lineTo(x+cw*0.45,y+m*2.2);
+  ctx.lineTo(x+cw*0.62,y+ch*0.5);ctx.lineTo(x+cw*0.35,y+ch*0.62);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.85)';
+  ctx.beginPath();ctx.ellipse(x+cw*(0.3+(seed%5)*0.1),y+ch*0.2,cw*0.2,ch*0.07,-0.2,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+function drawFish(x,y,cw,ch,now){
+  var bob=Math.sin(now/280)*ch*0.05,cx=x+cw/2,cy=y+ch/2+bob,s=cw*0.34;
+  ctx.save();ctx.translate(cx,cy);
+  ctx.fillStyle='rgba(90,160,210,0.3)';
+  ctx.beginPath();ctx.ellipse(0,ch*0.34,s*0.95,s*0.28,0,0,Math.PI*2);ctx.fill();
+  // 尾巴
+  ctx.fillStyle='#f08c00';
+  ctx.beginPath();ctx.moveTo(-s*0.75,0);ctx.lineTo(-s*1.25,-s*0.55);ctx.lineTo(-s*1.25,s*0.55);ctx.closePath();ctx.fill();
+  // 身体
+  var g=ctx.createLinearGradient(0,-s,0,s);g.addColorStop(0,'#ffd43b');g.addColorStop(1,'#ff922b');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,0,s,s*0.62,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffe8a3';ctx.beginPath();ctx.ellipse(s*0.12,s*0.22,s*0.62,s*0.34,0,0,Math.PI*2);ctx.fill();
+  // 鱼鳍与条纹
+  ctx.fillStyle='#f08c00';
+  ctx.beginPath();ctx.moveTo(-s*0.1,-s*0.5);ctx.quadraticCurveTo(s*0.25,-s*0.95,s*0.45,-s*0.45);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(240,140,0,0.65)';ctx.lineWidth=s*0.13;
+  ctx.beginPath();ctx.arc(-s*0.32,0,s*0.42,-1.1,1.1);ctx.stroke();
+  // 眼睛嘴巴
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s*0.48,-s*0.16,s*0.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#12314d';ctx.beginPath();ctx.arc(s*0.53,-s*0.16,s*0.11,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#b35c00';ctx.lineWidth=s*0.09;
+  ctx.beginPath();ctx.arc(s*0.78,s*0.12,s*0.16,0.4,2.2);ctx.stroke();
+  ctx.restore();
+}
+function drawIgloo(x,y,cw,ch,now){
+  var cx=x+cw/2,base=y+ch*0.92,r=cw*0.46,ready=fishGot()===fishList.length;
+  ctx.save();
+  if(ready){ctx.fillStyle='rgba(255,212,59,'+(0.35+0.2*Math.sin(now/200))+')';
+    ctx.beginPath();ctx.arc(cx,base-r*0.6,r*1.35,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='rgba(90,160,210,0.35)';
+  ctx.beginPath();ctx.ellipse(cx,base,r*1.05,ch*0.09,0,0,Math.PI*2);ctx.fill();
+  var g=ctx.createLinearGradient(cx-r,base-r*1.4,cx+r,base);
+  g.addColorStop(0,'#ffffff');g.addColorStop(1,'#c9e6f7');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,base,r,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(140,195,235,0.9)';ctx.lineWidth=Math.max(1.2,cw*0.025);
+  [0.78,0.52,0.28].forEach(function(k){ctx.beginPath();ctx.arc(cx,base,r*k,Math.PI,0);ctx.stroke();});
+  for(var i=0;i<5;i++){var a=Math.PI*(0.15+i*0.175);
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r*0.3,base-Math.sin(a)*r*0.3);
+    ctx.lineTo(cx+Math.cos(a)*r,base-Math.sin(a)*r);ctx.stroke();}
+  // 门洞
+  ctx.fillStyle=ready?'#ffb84d':'#33546e';
+  ctx.beginPath();ctx.arc(cx,base,r*0.34,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#8ec3eb';ctx.stroke();
+  // 小旗
+  ctx.strokeStyle='#8a5a2b';ctx.lineWidth=Math.max(2,cw*0.045);
+  ctx.beginPath();ctx.moveTo(cx,base-r);ctx.lineTo(cx,base-r-ch*0.3);ctx.stroke();
+  ctx.fillStyle='#ff6b6b';ctx.beginPath();
+  ctx.moveTo(cx,base-r-ch*0.3);ctx.lineTo(cx+cw*0.3,base-r-ch*0.21);ctx.lineTo(cx,base-r-ch*0.12);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+function drawPenguin(cx,cy,cw,ch,now){
+  var s=cw*0.42,bob=animating?0:Math.sin(now/420)*ch*0.02;
+  ctx.save();ctx.translate(cx,cy+bob);ctx.rotate(slideTilt);ctx.scale(faceDir,1);
+  ctx.fillStyle='rgba(90,160,210,0.4)';
+  ctx.beginPath();ctx.ellipse(0,s*1.02,s*0.85,s*0.24,0,0,Math.PI*2);ctx.fill();
+  // 脚
+  ctx.fillStyle='#ff922b';
+  ctx.beginPath();ctx.ellipse(-s*0.34,s*0.98,s*0.3,s*0.14,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(s*0.34,s*0.98,s*0.3,s*0.14,0,0,Math.PI*2);ctx.fill();
+  // 翅膀
+  ctx.fillStyle='#1d3a52';
+  ctx.save();ctx.translate(-s*0.78,-s*0.1);ctx.rotate(0.5+(animating?-0.5:Math.sin(now/420)*0.08));
+  ctx.beginPath();ctx.ellipse(0,s*0.42,s*0.24,s*0.55,0.25,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.save();ctx.translate(s*0.78,-s*0.1);ctx.rotate(-0.5+(animating?0.5:-Math.sin(now/420)*0.08));
+  ctx.beginPath();ctx.ellipse(0,s*0.42,s*0.24,s*0.55,-0.25,0,Math.PI*2);ctx.fill();ctx.restore();
+  // 身体
+  var g=ctx.createLinearGradient(0,-s*1.25,0,s*1.05);
+  g.addColorStop(0,'#33546e');g.addColorStop(1,'#16283a');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(0,-s*0.08,s*0.82,s*1.12,0,0,Math.PI*2);ctx.fill();
+  // 肚皮
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(0,s*0.22,s*0.56,s*0.78,0,0,Math.PI*2);ctx.fill();
+  // 脸
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(0,-s*0.72,s*0.52,s*0.46,0,0,Math.PI*2);ctx.fill();
+  var blink=(now%3400)>3220;
+  ctx.fillStyle='#12314d';
+  if(blink){ctx.fillRect(-s*0.34,-s*0.82,s*0.2,s*0.05);ctx.fillRect(s*0.14,-s*0.82,s*0.2,s*0.05);}
+  else{
+    ctx.beginPath();ctx.arc(-s*0.24,-s*0.8,s*0.11,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(s*0.24,-s*0.8,s*0.11,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(-s*0.2,-s*0.84,s*0.04,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(s*0.28,-s*0.84,s*0.04,0,Math.PI*2);ctx.fill();
+  }
+  // 腮红与嘴
+  ctx.fillStyle='rgba(255,150,170,0.75)';
+  ctx.beginPath();ctx.ellipse(-s*0.44,-s*0.56,s*0.14,s*0.09,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(s*0.44,-s*0.56,s*0.14,s*0.09,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ff922b';ctx.beginPath();
+  ctx.moveTo(-s*0.16,-s*0.62);ctx.lineTo(s*0.16,-s*0.62);ctx.lineTo(0,-s*0.42);ctx.closePath();ctx.fill();
+  // 围巾
+  ctx.fillStyle='#ff6b6b';rr(-s*0.58,-s*0.34,s*1.16,s*0.26,s*0.13);ctx.fill();
+  ctx.fillStyle='#e6494d';rr(s*0.28,-s*0.16,s*0.26,s*0.55,s*0.1);ctx.fill();
+  ctx.fillStyle='#ffd43b';ctx.fillRect(s*0.28,s*0.28,s*0.26,s*0.09);
+  // 帽子
+  ctx.fillStyle='#4dabf7';ctx.beginPath();ctx.arc(0,-s*1.02,s*0.5,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';rr(-s*0.54,-s*1.08,s*1.08,s*0.18,s*0.09);ctx.fill();
+  ctx.beginPath();ctx.arc(0,-s*1.56,s*0.17,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
+
+// 星空背景
+(function(){
+  var c=document.getElementById('stars'),g=c.getContext('2d');
+  function paint(){c.width=innerWidth;c.height=innerHeight*0.36;g.clearRect(0,0,c.width,c.height);
+    for(var i=0;i<110;i++){g.fillStyle='rgba(255,255,255,'+(0.35+((i*37)%60)/100)+')';
+      g.beginPath();g.arc((i*173)%c.width,(i*97)%c.height,(i%3)*0.7+0.7,0,Math.PI*2);g.fill();}
+    var gr=g.createLinearGradient(0,0,c.width,0);
+    gr.addColorStop(0,'rgba(80,255,190,0)');gr.addColorStop(0.5,'rgba(80,255,190,0.16)');gr.addColorStop(1,'rgba(160,120,255,0.12)');
+    g.fillStyle=gr;g.beginPath();g.moveTo(0,c.height*0.5);
+    for(var x=0;x<=c.width;x+=24)g.lineTo(x,c.height*0.5+Math.sin(x/140)*22);
+    g.lineTo(c.width,0);g.lineTo(0,0);g.closePath();g.fill();
+  }
+  paint();addEventListener('resize',paint);
+})();
+
+// ---------- 操作 ----------
+document.querySelectorAll('.dbtn').forEach(function(b){
+  b.addEventListener('click',function(){
+    var p=b.dataset.dir.split(',');trySlide(parseInt(p[0],10),parseInt(p[1],10));
+  });
+});
+document.getElementById('undoBtn').onclick=function(){
+  if(animating||!undoStack.length){if(!undoStack.length)setMsg('没有可以悔的步啦');return;}
+  var s=undoStack.pop();pos={x:s.x,y:s.y};px=pos.x;py=pos.y;mask=s.mask;moves=s.moves;score=s.score;won=false;
+  document.getElementById('overlay').classList.remove('show');
+  setMsg('悔了一步，重新想想路线！');updateHud();
+};
+document.getElementById('restartBtn').onclick=function(){if(!animating)loadLevel(levelIdx);};
+document.getElementById('hintBtn').onclick=function(){
+  if(animating||won)return;
+  var d=hintDir();
+  if(!d){setMsg('这条路走不通啦，悔一步或重开本关吧！');return;}
+  score=Math.max(0,score-30);updateHud();
+  var names={'0,-1':'向上 ↑','0,1':'向下 ↓','-1,0':'向左 ←','1,0':'向右 →'};
+  setMsg('💡 最优下一步：'+names[d[0]+','+d[1]]);
+  document.querySelectorAll('.dbtn').forEach(function(b){
+    if(b.dataset.dir===d[0]+','+d[1]){b.classList.add('hintFlash');
+      setTimeout(function(){b.classList.remove('hintFlash');},1400);}
+  });
+  beep(1047,0.15,'triangle',0.12);
+};
+document.getElementById('nextBtn').onclick=function(){
+  loadLevel(levelIdx===LEVELS.length-1?0:levelIdx+1);
+};
+document.getElementById('soundBtn').onclick=function(){
+  soundOn=!soundOn;this.textContent=soundOn?'🔊':'🔇';
+};
+addEventListener('keydown',function(e){
+  var k=e.key.toLowerCase(),map={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],
+    arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+  if(map[k]){e.preventDefault();trySlide(map[k][0],map[k][1]);}
+  else if(k==='u'||k==='z')document.getElementById('undoBtn').click();
+  else if(k==='h')document.getElementById('hintBtn').click();
+  else if(k==='r')document.getElementById('restartBtn').click();
+});
+var touchStart=null;
+canvas.addEventListener('pointerdown',function(e){touchStart={x:e.clientX,y:e.clientY};});
+canvas.addEventListener('pointerup',function(e){
+  if(!touchStart)return;
+  var dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;touchStart=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+  if(Math.abs(dx)>Math.abs(dy))trySlide(dx>0?1:-1,0);else trySlide(0,dy>0?1:-1);
+});
+addEventListener('resize',fitCanvas);
+fitCanvas();
+loadLevel(0);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
