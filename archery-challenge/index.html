@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>射箭大作战</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(180deg,#1d3a5f,#2e5a87 55%,#3d7a52);color:#fff;min-height:100vh}
+  .wrap{max-width:460px;margin:0 auto;padding:10px 12px 26px}
+  a.home{color:#ffe9a8;text-decoration:none;font-weight:700;font-size:15px}
+  h1{text-align:center;margin:6px 0 2px;font-size:30px;letter-spacing:2px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+  .sub{text-align:center;color:#d8ecff;font-size:13.5px;margin:0 0 10px}
+  .hud{display:flex;gap:8px;margin-bottom:8px}
+  .hud .box{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);
+    border-radius:12px;padding:6px 4px;text-align:center}
+  .hud .lab{font-size:11px;color:#cfe6ff}
+  .hud .val{font-size:21px;font-weight:800;line-height:1.15}
+  .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .seg{display:flex;flex:1;background:rgba(0,0,0,.25);border-radius:999px;padding:3px}
+  .seg button{flex:1;border:0;background:transparent;color:#d8ecff;font-size:15px;font-weight:700;
+    padding:8px 0;border-radius:999px;cursor:pointer}
+  .seg button.on{background:#ffb703;color:#5b3a00;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .wind{flex:1.15;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);
+    border-radius:999px;text-align:center;font-size:15px;font-weight:700;padding:9px 2px}
+  .stage{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45);
+    border:3px solid rgba(255,255,255,.35)}
+  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+  .chips{display:flex;gap:5px;justify-content:center;margin:10px 0 4px;flex-wrap:wrap}
+  .chip{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.16);
+    border:2px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:15px;color:#eaf6ff}
+  .chip.hit{border-style:solid;border-color:#fff;color:#123}
+  .chip.c10{background:#ffd60a}.chip.c8{background:#ff5d5d;color:#fff}
+  .chip.c6{background:#4dabf7;color:#fff}.chip.c4{background:#343a40;color:#fff}
+  .chip.c2{background:#f1f3f5}.chip.c0{background:#868e96;color:#fff}
+  .btns{display:flex;gap:10px;margin-top:10px}
+  .btns button{border:0;border-radius:14px;font-size:18px;font-weight:800;padding:14px 0;cursor:pointer}
+  #shootBtn{flex:2;background:linear-gradient(180deg,#ffcf3f,#ff9f1a);color:#5b3a00;
+    box-shadow:0 5px 0 #b96a00,0 8px 16px rgba(0,0,0,.35)}
+  #shootBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #b96a00}
+  #shootBtn:disabled{opacity:.45}
+  .ghost{flex:1;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35)!important}
+  .tip{text-align:center;color:#d8ecff;font-size:13px;line-height:1.7;margin:10px 2px 0}
+  .overlay{position:absolute;inset:0;background:rgba(10,25,45,.72);display:none;
+    align-items:center;justify-content:center;z-index:5}
+  .overlay.show{display:flex}
+  .panel{background:linear-gradient(180deg,#fff8e6,#ffe9b8);color:#4a3200;border-radius:20px;
+    padding:22px 30px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5);max-width:86%}
+  .panel .big{font-size:44px;font-weight:900;line-height:1.1}
+  .panel .stars{font-size:34px;letter-spacing:6px;color:#ffb703;text-shadow:0 1px 0 #b96a00}
+  .panel p{margin:6px 0;font-size:15px}
+  .panel button{border:0;border-radius:12px;background:linear-gradient(180deg,#ffcf3f,#ff9f1a);
+    color:#5b3a00;font-size:18px;font-weight:800;padding:12px 34px;cursor:pointer;margin-top:8px;
+    box-shadow:0 4px 0 #b96a00}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="home" href="../">← 回主页</a>
+  <h1>🏹 射箭大作战</h1>
+  <p class="sub">10 支箭，正中靶心 10 环 —— 小心风把箭吹偏！</p>
+
+  <div class="hud">
+    <div class="box"><div class="lab">得分</div><div class="val" id="scoreVal">0</div></div>
+    <div class="box"><div class="lab">剩余箭</div><div class="val" id="arrowVal">10</div></div>
+    <div class="box"><div class="lab">最高分</div><div class="val" id="bestVal">0</div></div>
+  </div>
+
+  <div class="bar">
+    <div class="seg" id="diffSeg">
+      <button data-diff="easy">简单</button>
+      <button data-diff="normal" class="on">普通</button>
+      <button data-diff="hard">困难</button>
+    </div>
+    <div class="wind" id="windVal">🌬 无风</div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="420" height="640"></canvas>
+    <div class="overlay" id="endOverlay">
+      <div class="panel">
+        <div class="stars" id="endStars">★★★</div>
+        <div class="big" id="endScore">0 分</div>
+        <p id="endMsg"></p>
+        <p id="endBest"></p>
+        <button id="againBtn">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="btns">
+    <button id="shootBtn">🏹 放箭</button>
+    <button class="ghost" id="restartBtn">↻ 重开</button>
+    <button class="ghost" id="soundBtn">🔊</button>
+  </div>
+
+  <p class="tip">按住画面拖动瞄准、松手放箭（准星会晃，越到后面晃得越厉害）；<br>
+  风往哪边吹，就往反方向多瞄一点。键盘：方向键/WASD 瞄准，空格放箭。</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+var W=420,H=640;
+var canvas=document.getElementById('game');
+var ctx=canvas.getContext('2d');
+
+var DIFFS={
+  easy:  {R:80, sway:7,  windMax:2, label:'简单'},
+  normal:{R:70, sway:12, windMax:3, label:'普通'},
+  hard:  {R:60, sway:18, windMax:4, label:'困难'}
+};
+var TX=210, TY=212;                 // 靶心位置
+var TOTAL=10;
+var best=0;
+try{ best=parseInt(localStorage.getItem('archery-challenge-best')||'0',10)||0; }catch(e){}
+
+var diff='normal';
+var score=0, arrowsLeft=TOTAL, wind=0, over=false;
+var aim={x:TX,y:TY};                // 瞄准基准点（不含晃动）
+var stuck=[];                       // 已钉在靶/草地上的箭 {x,y,pts}
+var shotScores=[];
+var flying=null;                    // {t0,x,y,pts}
+var popup=null;                     // {x,y,text,t0,color}
+var soundOn=true, audioCtx=null;
+var clouds=[{x:60,y:70,s:1},{x:300,y:48,s:0.75},{x:190,y:110,s:0.55},{x:370,y:130,s:0.9}];
+
+var scoreVal=document.getElementById('scoreVal');
+var arrowVal=document.getElementById('arrowVal');
+var bestVal=document.getElementById('bestVal');
+var windVal=document.getElementById('windVal');
+var chipsEl=document.getElementById('chips');
+var shootBtn=document.getElementById('shootBtn');
+var overlay=document.getElementById('endOverlay');
+
+function cfg(){ return DIFFS[diff]; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+function newWind(){
+  var m=cfg().windMax;
+  wind=Math.floor(Math.random()*(2*m+1))-m;
+  updateWind();
+}
+function updateWind(){
+  if(wind===0){ windVal.textContent='🌬 无风'; return; }
+  var arrows='';
+  for(var i=0;i<Math.abs(wind);i++) arrows+= wind>0?'→':'←';
+  windVal.textContent='🌬 风 '+arrows+' '+Math.abs(wind)+' 级';
+}
+function updateHud(){
+  scoreVal.textContent=score;
+  arrowVal.textContent=arrowsLeft;
+  bestVal.textContent=best;
+  shootBtn.disabled=over||!!flying;
+  var html='';
+  for(var i=0;i<TOTAL;i++){
+    if(i<shotScores.length){
+      var p=shotScores[i];
+      var cls=p>=9?'c10':p>=7?'c8':p>=5?'c6':p>=3?'c4':p>=1?'c2':'c0';
+      html+='<div class="chip hit '+cls+'">'+p+'</div>';
+    }else{
+      html+='<div class="chip">'+(i+1)+'</div>';
+    }
+  }
+  chipsEl.innerHTML=html;
+}
+
+function restart(){
+  score=0; arrowsLeft=TOTAL; over=false;
+  stuck=[]; shotScores=[]; flying=null; popup=null;
+  aim={x:TX,y:TY};
+  overlay.classList.remove('show');
+  newWind(); updateHud();
+}
+
+// 准星实际位置 = 基准点 + 晃动（射得越多晃得越厉害）
+function crosshair(now){
+  var shot=TOTAL-arrowsLeft;
+  var amp=cfg().sway+shot*0.9;
+  var t=now/1000;
+  return {
+    x:aim.x+amp*(Math.sin(t*1.9)*0.75+Math.sin(t*3.7+1.3)*0.45),
+    y:aim.y+amp*0.8*(Math.cos(t*1.6+0.6)*0.75+Math.sin(t*3.1)*0.45)
+  };
+}
+function ringScore(x,y){
+  var d=Math.hypot(x-TX,y-TY), R=cfg().R;
+  if(d>R) return 0;
+  return 10-Math.min(9,Math.floor(d/(R/10)));
+}
+
+function shoot(now){
+  if(over||flying||arrowsLeft<=0) return;
+  var c=crosshair(now||performance.now());
+  var hx=c.x+wind*10;               // 风把箭吹偏：每级 10px
+  var hy=c.y;
+  flying={t0:performance.now(),x:hx,y:hy,pts:ringScore(hx,hy)};
+  playShoot(); updateHud();
+}
+function landArrow(){
+  var f=flying; flying=null;
+  stuck.push({x:f.x,y:f.y,pts:f.pts});
+  shotScores.push(f.pts);
+  score+=f.pts;
+  arrowsLeft--;
+  var text=f.pts===10?'🎯 正中靶心！+10':f.pts>0?('+'+f.pts+' 环'):'脱靶啦…';
+  popup={x:f.x,y:f.y-46,text:text,t0:performance.now(),
+         color:f.pts>=9?'#ffd60a':f.pts>0?'#ffffff':'#ffb3b3'};
+  if(f.pts>=9) playBullseye(); else if(f.pts>0) playThunk(); else playMiss();
+  aim={x:TX,y:TY};
+  if(arrowsLeft<=0){ finish(); }
+  else{ newWind(); }
+  updateHud();
+}
+function finish(){
+  over=true;
+  var isBest=score>best;
+  if(isBest){
+    best=score;
+    try{ localStorage.setItem('archery-challenge-best',String(best)); }catch(e){}
+  }
+  var stars=score>=75?3:score>=55?2:score>=35?1:0;
+  document.getElementById('endStars').textContent=
+    '★★★'.slice(0,stars)+'☆☆☆'.slice(0,3-stars);
+  document.getElementById('endScore').textContent=score+' 分';
+  document.getElementById('endMsg').textContent=
+    score>=85?'神射手！百步穿杨 🏆':score>=75?'太准了，箭无虚发！':
+    score>=55?'不错的成绩，再接再厉！':score>=35?'稳住呼吸，下次更准！':
+    '风有点大，多练几局就好啦！';
+  document.getElementById('endBest').textContent=
+    (isBest?'🎉 新纪录！':'最高分 ')+best+' 分 · '+cfg().label+'难度';
+  overlay.classList.add('show');
+  if(stars===3) playFanfare();
+}
+
+/* ---------- 音效（WebAudio 合成） ---------- */
+function ac(){
+  if(!audioCtx){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC) audioCtx=new AC();
+  }
+  if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq,dur,type,vol,slideTo,delay){
+  if(!soundOn) return;
+  var a=ac(); if(!a) return;
+  var t=a.currentTime+(delay||0);
+  var o=a.createOscillator(), g=a.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol||0.15,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t+dur+0.02);
+}
+function playShoot(){ tone(900,0.22,'sawtooth',0.05,240); }
+function playThunk(){ tone(140,0.16,'sine',0.28,70); }
+function playMiss(){ tone(300,0.25,'sine',0.12,150); }
+function playBullseye(){
+  tone(140,0.16,'sine',0.28,70);
+  tone(880,0.14,'triangle',0.18,null,0.05);
+  tone(1175,0.14,'triangle',0.18,null,0.16);
+  tone(1568,0.3,'triangle',0.2,null,0.27);
+}
+function playFanfare(){
+  [523,659,784,1047].forEach(function(f,i){ tone(f,0.28,'triangle',0.18,null,i*0.13); });
+}
+
+/* ---------- 画面 ---------- */
+function drawScene(now){
+  // 天空
+  var sky=ctx.createLinearGradient(0,0,0,430);
+  sky.addColorStop(0,'#7ec8f7'); sky.addColorStop(0.7,'#cdeffd'); sky.addColorStop(1,'#eaf9ff');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,430);
+  // 太阳
+  ctx.save();
+  ctx.translate(362,58);
+  ctx.fillStyle='rgba(255,214,64,0.35)';
+  ctx.beginPath(); ctx.arc(0,0,40,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#ffd93b';
+  ctx.beginPath(); ctx.arc(0,0,26,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // 云（随风飘）
+  ctx.fillStyle='rgba(255,255,255,0.92)';
+  clouds.forEach(function(c){
+    var x=((c.x+now/1000*(4+wind*7))%(W+160)+W+160)%(W+160)-80;
+    ctx.beginPath();
+    ctx.ellipse(x,c.y,34*c.s,15*c.s,0,0,Math.PI*2);
+    ctx.ellipse(x-22*c.s,c.y+5*c.s,22*c.s,11*c.s,0,0,Math.PI*2);
+    ctx.ellipse(x+24*c.s,c.y+5*c.s,24*c.s,12*c.s,0,0,Math.PI*2);
+    ctx.fill();
+  });
+  // 远山
+  ctx.fillStyle='#8fb6d9';
+  ctx.beginPath();
+  ctx.moveTo(0,330); ctx.lineTo(70,238); ctx.lineTo(140,318); ctx.lineTo(215,228);
+  ctx.lineTo(290,322); ctx.lineTo(355,248); ctx.lineTo(W,330); ctx.lineTo(W,430); ctx.lineTo(0,430);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.9)';
+  [[70,238],[215,228],[355,248]].forEach(function(p){
+    ctx.beginPath();
+    ctx.moveTo(p[0]-17,p[1]+24); ctx.lineTo(p[0],p[1]); ctx.lineTo(p[0]+17,p[1]+24);
+    ctx.lineTo(p[0]+6,p[1]+17); ctx.lineTo(p[0],p[1]+23); ctx.lineTo(p[0]-7,p[1]+16);
+    ctx.closePath(); ctx.fill();
+  });
+  // 近山
+  ctx.fillStyle='#5d9c6e';
+  ctx.beginPath();
+  ctx.moveTo(0,392); ctx.quadraticCurveTo(110,318,225,378);
+  ctx.quadraticCurveTo(330,428,W,372); ctx.lineTo(W,440); ctx.lineTo(0,440);
+  ctx.closePath(); ctx.fill();
+  // 草地（透视条纹）
+  var grass=ctx.createLinearGradient(0,420,0,H);
+  grass.addColorStop(0,'#69b96f'); grass.addColorStop(1,'#3e8f4c');
+  ctx.fillStyle=grass; ctx.fillRect(0,420,W,H-420);
+  ctx.fillStyle='rgba(255,255,255,0.07)';
+  for(var i=0;i<6;i++){
+    ctx.beginPath();
+    var x0=40+i*62;
+    ctx.moveTo(TX+(x0-TX)*0.25,424); ctx.lineTo(TX+(x0+31-TX)*0.25,424);
+    ctx.lineTo(x0+31,H); ctx.lineTo(x0,H); ctx.closePath(); ctx.fill();
+  }
+  // 松树
+  drawPine(34,418,1.05); drawPine(388,424,1.2); drawPine(66,436,0.8); drawPine(356,442,0.75);
+  // 风向旗（靶旁旗杆）
+  drawFlag(now);
+  // 靶子
+  drawTarget();
+  // 已射出的箭
+  stuck.forEach(function(a){ drawStuckArrow(a.x,a.y); });
+  // 飞行的箭
+  if(flying) drawFlying(now);
+  // 弓与待发箭
+  if(!over&&!flying) drawBow(now);
+  // 准星
+  if(!over&&!flying) drawCrosshair(now);
+  // 得分飘字
+  if(popup){
+    var age=(now-popup.t0)/1100;
+    if(age>=1){ popup=null; }
+    else{
+      ctx.save();
+      ctx.globalAlpha=1-age*age;
+      ctx.font='800 26px sans-serif'; ctx.textAlign='center';
+      ctx.lineWidth=5; ctx.strokeStyle='rgba(0,0,0,0.45)';
+      var py=popup.y-age*44;
+      ctx.strokeText(popup.text,clamp(popup.x,86,W-86),py);
+      ctx.fillStyle=popup.color;
+      ctx.fillText(popup.text,clamp(popup.x,86,W-86),py);
+      ctx.restore();
+    }
+  }
+}
+function drawPine(x,baseY,s){
+  ctx.fillStyle='#7a4a21';
+  ctx.fillRect(x-3*s,baseY-14*s,6*s,14*s);
+  ctx.fillStyle='#2e7d46';
+  for(var i=0;i<3;i++){
+    var w=(30-i*7)*s, y=baseY-12*s-i*20*s;
+    ctx.beginPath();
+    ctx.moveTo(x-w/2,y); ctx.lineTo(x,y-30*s); ctx.lineTo(x+w/2,y);
+    ctx.closePath(); ctx.fill();
+  }
+}
+function drawFlag(now){
+  var px=TX+cfg().R+34, top=TY-58;
+  ctx.strokeStyle='#8a5a2b'; ctx.lineWidth=4; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(px,TY+cfg().R+52); ctx.lineTo(px,top); ctx.stroke();
+  var dir=wind===0?1:(wind>0?1:-1);
+  var len=14+Math.abs(wind)*8;
+  var wave=Math.sin(now/140)*3*(0.4+Math.abs(wind)*0.35);
+  ctx.fillStyle='#ff5964';
+  ctx.beginPath();
+  ctx.moveTo(px,top);
+  ctx.quadraticCurveTo(px+dir*len*0.55,top+4+wave,px+dir*len,top+9+wave*1.4);
+  ctx.quadraticCurveTo(px+dir*len*0.55,top+14+wave,px,top+18);
+  ctx.closePath(); ctx.fill();
+}
+function drawTarget(){
+  var R=cfg().R;
+  // 支架
+  ctx.strokeStyle='#8a5a2b'; ctx.lineWidth=9; ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(TX-8,TY+R*0.55); ctx.lineTo(TX-R*0.62,TY+R+58);
+  ctx.moveTo(TX+8,TY+R*0.55); ctx.lineTo(TX+R*0.62,TY+R+58);
+  ctx.moveTo(TX,TY+R*0.4); ctx.lineTo(TX,TY+R+58);
+  ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,0.18)';
+  ctx.beginPath(); ctx.ellipse(TX,TY+R+62,R*0.85,10,0,0,Math.PI*2); ctx.fill();
+  // 靶面外框
+  ctx.fillStyle='#6d4520';
+  ctx.beginPath(); ctx.arc(TX,TY,R+6,0,Math.PI*2); ctx.fill();
+  // 十环：白黑蓝红黄，每色两环
+  var colors=['#ffffff','#ffffff','#343a40','#343a40','#4dabf7','#4dabf7',
+              '#ff5d5d','#ff5d5d','#ffd60a','#ffd60a'];
+  for(var ring=10;ring>=1;ring--){
+    ctx.fillStyle=colors[10-ring];
+    ctx.beginPath(); ctx.arc(TX,TY,R*ring/10,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.22)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(TX,TY,R*ring/10,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.fillStyle='#e03131';
+  ctx.beginPath(); ctx.arc(TX,TY,2.6,0,Math.PI*2); ctx.fill();
+}
+function drawStuckArrow(x,y){
+  ctx.strokeStyle='#5b3a1a'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-15,y+19); ctx.stroke();
+  ctx.fillStyle='#ff5964';
+  ctx.beginPath();
+  ctx.moveTo(x-15,y+19); ctx.lineTo(x-24,y+15); ctx.lineTo(x-19,y+25);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#212529';
+  ctx.beginPath(); ctx.arc(x,y,2.6,0,Math.PI*2); ctx.fill();
+}
+function drawFlying(now){
+  var t=(now-flying.t0)/430;
+  if(t>=1){ landArrow(); return; }
+  var e=1-Math.pow(1-t,2);
+  var sx=TX, sy=H-58;
+  var x=sx+(flying.x-sx)*e;
+  var y=sy+(flying.y-sy)*e-Math.sin(e*Math.PI)*26;
+  var ang=Math.atan2(flying.y-sy,flying.x-sx);
+  var len=64*(1-e*0.62);
+  ctx.save();
+  ctx.translate(x,y); ctx.rotate(ang);
+  ctx.strokeStyle='rgba(255,255,255,0.55)'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(-len-26,0); ctx.lineTo(-len,0); ctx.stroke();
+  ctx.strokeStyle='#5b3a1a'; ctx.lineWidth=4; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-len,0); ctx.lineTo(0,0); ctx.stroke();
+  ctx.fillStyle='#ced4da';
+  ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-3,-4.5); ctx.lineTo(-3,4.5);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ff5964';
+  ctx.beginPath(); ctx.moveTo(-len,0); ctx.lineTo(-len-11,-8); ctx.lineTo(-len+3,-2);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-len,0); ctx.lineTo(-len-11,8); ctx.lineTo(-len+3,2);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawBow(now){
+  var c=crosshair(now);
+  var bx=TX+(c.x-TX)*0.14, by=H-52;
+  var tilt=clamp((c.x-TX)/900,-0.16,0.16);
+  ctx.save();
+  ctx.translate(bx,by); ctx.rotate(tilt);
+  // 待发箭（指向靶心方向）
+  ctx.strokeStyle='#5b3a1a'; ctx.lineWidth=4; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(0,26); ctx.lineTo(0,-88); ctx.stroke();
+  ctx.fillStyle='#ced4da';
+  ctx.beginPath(); ctx.moveTo(0,-99); ctx.lineTo(-5,-86); ctx.lineTo(5,-86);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ff5964';
+  ctx.beginPath(); ctx.moveTo(0,26); ctx.lineTo(-11,38); ctx.lineTo(-2,24);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0,26); ctx.lineTo(11,38); ctx.lineTo(2,24);
+  ctx.closePath(); ctx.fill();
+  // 弓身（双曲弓臂）
+  ctx.strokeStyle='#8a5a2b'; ctx.lineWidth=9;
+  ctx.beginPath();
+  ctx.moveTo(-104,-58);
+  ctx.quadraticCurveTo(-58,-66,-24,-26);
+  ctx.quadraticCurveTo(-8,-8,0,0);
+  ctx.quadraticCurveTo(8,-8,24,-26);
+  ctx.quadraticCurveTo(58,-66,104,-58);
+  ctx.stroke();
+  ctx.strokeStyle='#a9743a'; ctx.lineWidth=4;
+  ctx.beginPath();
+  ctx.moveTo(-104,-58);
+  ctx.quadraticCurveTo(-58,-66,-24,-26);
+  ctx.quadraticCurveTo(-8,-8,0,0);
+  ctx.quadraticCurveTo(8,-8,24,-26);
+  ctx.quadraticCurveTo(58,-66,104,-58);
+  ctx.stroke();
+  // 弓弦（拉到箭尾）
+  ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(-104,-58); ctx.lineTo(0,28); ctx.lineTo(104,-58);
+  ctx.stroke();
+  // 握把与手套
+  ctx.fillStyle='#5b3a1a';
+  ctx.beginPath(); ctx.ellipse(0,0,13,9,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#f2c894';
+  ctx.beginPath(); ctx.ellipse(0,10,11,8,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // 备用箭筒（左下角）
+  ctx.save();
+  ctx.translate(38,H-16); ctx.rotate(0.32);
+  ctx.fillStyle='#7a4a21';
+  ctx.beginPath();
+  ctx.moveTo(-15,-52); ctx.lineTo(15,-52); ctx.lineTo(10,6); ctx.lineTo(-10,6);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#96602e'; ctx.fillRect(-15,-52,30,9);
+  var show=Math.min(arrowsLeft,5);
+  for(var i=0;i<show;i++){
+    var ax=-10+i*5;
+    ctx.strokeStyle='#5b3a1a'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(ax,-50); ctx.lineTo(ax,-86); ctx.stroke();
+    ctx.fillStyle='#ff5964';
+    ctx.beginPath(); ctx.moveTo(ax,-86); ctx.lineTo(ax-6,-76); ctx.lineTo(ax+1,-78);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawCrosshair(now){
+  var c=crosshair(now);
+  var pulse=1+Math.sin(now/180)*0.08;
+  ctx.save();
+  ctx.translate(c.x,c.y); ctx.scale(pulse,pulse);
+  ctx.lineWidth=3; ctx.strokeStyle='rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.arc(0,0,17,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle='#e03131'; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.arc(0,0,17,0,Math.PI*2); ctx.stroke();
+  ctx.lineCap='round';
+  [[0,-26,0,-11],[0,11,0,26],[-26,0,-11,0],[11,0,26,0]].forEach(function(l){
+    ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(l[2],l[3]); ctx.stroke();
+  });
+  ctx.fillStyle='#e03131';
+  ctx.beginPath(); ctx.arc(0,0,2.8,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function frame(now){
+  drawScene(now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 操作 ---------- */
+var dragging=null;
+function pointerPos(e){
+  var r=canvas.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height};
+}
+canvas.addEventListener('pointerdown',function(e){
+  if(over||flying) return;
+  e.preventDefault();
+  var p=pointerPos(e);
+  dragging={sx:p.x,sy:p.y,ax:aim.x,ay:aim.y};
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!dragging) return;
+  var p=pointerPos(e);
+  aim.x=clamp(dragging.ax+(p.x-dragging.sx)*1.15,26,W-26);
+  aim.y=clamp(dragging.ay+(p.y-dragging.sy)*1.15,70,430);
+});
+function endDrag(e){
+  if(!dragging) return;
+  dragging=null;
+  shoot(performance.now());
+}
+canvas.addEventListener('pointerup',endDrag);
+canvas.addEventListener('pointercancel',function(){ dragging=null; });
+
+shootBtn.addEventListener('click',function(){ shoot(performance.now()); });
+document.getElementById('restartBtn').addEventListener('click',restart);
+document.getElementById('againBtn').addEventListener('click',restart);
+document.getElementById('soundBtn').addEventListener('click',function(){
+  soundOn=!soundOn;
+  this.textContent=soundOn?'🔊':'🔇';
+});
+document.getElementById('diffSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  diff=b.getAttribute('data-diff');
+  var btns=this.querySelectorAll('button');
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on',btns[i]===b);
+  restart();
+});
+document.addEventListener('keydown',function(e){
+  var step=e.shiftKey?14:6, used=true;
+  switch(e.key){
+    case 'ArrowLeft': case 'a': case 'A': aim.x=clamp(aim.x-step,26,W-26); break;
+    case 'ArrowRight': case 'd': case 'D': aim.x=clamp(aim.x+step,26,W-26); break;
+    case 'ArrowUp': case 'w': case 'W': aim.y=clamp(aim.y-step,70,430); break;
+    case 'ArrowDown': case 's': case 'S': aim.y=clamp(aim.y+step,70,430); break;
+    case ' ': shoot(performance.now()); break;
+    default: used=false;
+  }
+  if(used) e.preventDefault();
+});
+
+restart();
+requestAnimationFrame(frame);
+
+// 供自动化测试读取状态
+window.__archery={
+  state:function(){ return {score:score,arrowsLeft:arrowsLeft,over:over,wind:wind,
+    shotScores:shotScores.slice()}; },
+  shoot:function(){ shoot(performance.now()); },
+  restart:restart,
+  ringScore:ringScore
+};
+})();
+</script>
+</body>
+</html>
